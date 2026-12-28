@@ -39,12 +39,13 @@ As instruções para os agentes estão em `skills/main-memo/SKILL.md`, `AGENTS.m
 ```bash
 cp deploy/.env.example deploy/.env           # preencha
 (cd src/main-memo-web && npm ci && npm run build) && mkdir -p deploy/web && cp -r src/main-memo-web/dist/. deploy/web/
-cd deploy && podman compose up -d --build    # ou docker compose
+cd deploy && podman compose -f compose.yaml -f compose.local.yaml up -d --build   # com Postgres local
+# em produção (Neon): docker compose up -d --build
 ```
 
 Painel em `http://painel.localhost:8080`, MCP em `http://mcp.localhost:8080/mcp`. O primeiro cliente: `podman compose exec api dotnet MainMemo.Api.dll client create --name X`, seguido de `podman compose restart api`.
 
-Para o banco local, `DATABASE_URL=postgresql://postgres@host.containers.internal:54329/main_memo`. Em produção, a URL do Neon.
+Com `compose.local.yaml` o banco é local e o `DATABASE_URL` do `.env` é ignorado. Em produção, preencha com a URL do Neon. Nos comandos `exec` e `restart` abaixo, repita os mesmos `-f`.
 
 ## Backup
 

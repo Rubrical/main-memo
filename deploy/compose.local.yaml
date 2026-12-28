@@ -1,0 +1,23 @@
+# Uso local: acrescenta um Postgres na rede do Compose (produção usa o Neon)
+services:
+  db:
+    image: docker.io/library/postgres:18-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: main_memo
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 30
+
+  api:
+    environment:
+      DATABASE_URL: postgresql://postgres@db/main_memo
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db:

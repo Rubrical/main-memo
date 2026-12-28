@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useLoaderData, useNavigate, useParams, type LoaderFunctionArgs } from "react-router";
+import { Link, NavLink, Outlet, useLoaderData, useNavigate, useParams, useRouteLoaderData, type LoaderFunctionArgs } from "react-router";
 import { api, send } from "../api";
 import type { Index } from "../types";
 import { ActionForm, action } from "../ui";
@@ -82,7 +82,7 @@ function Create({ level, parent, label }: { level: string; parent?: number; labe
 }
 
 export function Structure() {
-  const { areas } = useLoaderData<typeof loader>();
+  const { areas } = useRouteLoaderData("workspace") as Index;
   const areaOptions = areas.map((a) => ({ id: a.id, label: a.name }));
   const topicOptions = areas.flatMap((a) => a.topics.map((t) => ({ id: t.id, label: `${a.name} / ${t.name}` })));
   return (
