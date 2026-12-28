@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "dev": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5080",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DATABASE_URL": "Host=localhost;Port=54329;Username=postgres;Database=main_memo",
+        "BOOTSTRAP_EMAIL": "eu@localhost"
+      }
+    }
+  }
+}
