@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MainMemo.Api/MainMemo.Api.csproj" />
+    <Project Path="src/MainMemo.Core/MainMemo.Core.csproj" />
+    <Project Path="src/main-memo-web/main-memo-web.esproj">
+      <Build />
+    </Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MainMemo.Tests/MainMemo.Tests.csproj" />
+  </Folder>
+</Solution>
