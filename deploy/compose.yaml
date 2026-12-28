@@ -1,0 +1,23 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: src/MainMemo.Api/Dockerfile
+    image: main-memo-api:latest
+    restart: unless-stopped
+    env_file: .env
+    mem_limit: 300m
+    expose: ["8080"]
+
+  caddy:
+    image: docker.io/library/caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PANEL_HOST: ${PANEL_HOST}
+      MCP_HOST: ${MCP_HOST}
+    ports: ["127.0.0.1:8080:80"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - ./web:/srv/web:ro,z
+    mem_limit: 64m
+    depends_on: [api]
