@@ -23,12 +23,14 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
     public const string Email = "filipe@example.com";
     public const string Password = "senha-de-teste-123";
 
-    private static readonly string PostgresServer =
-        Environment.GetEnvironmentVariable("TEST_DATABASE_URL") ?? "Host=localhost;Port=54329;Username=postgres";
+    private static readonly string PostgresServer = Environment.GetEnvironmentVariable(
+        "TEST_DATABASE_URL"
+    ) ?? "Host=localhost;Port=54329;Username=postgres";
 
     private readonly string database = $"mm_test_{Guid.NewGuid():N}";
 
-    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2027, 1, 5, 12, 0, 0, TimeSpan.Zero));
+    public FakeTimeProvider Time { get; } =
+        new(new DateTimeOffset(2027, 1, 5, 12, 0, 0, TimeSpan.Zero));
     public FakeEmail Mail { get; } = new();
     public CommandCounter Commands { get; } = new();
     public LogCapture Logs { get; } = new();
@@ -64,8 +66,14 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
             ? mail.LinkSentTo(Email)
             : throw new InvalidOperationException("Sem e-mail falso.");
 
-        await Scoped<InvitationService, AppUser>(service => service.Accept(
-            long.Parse(invitation["usuario"]), invitation["token"], "Filipe", Password));
+        await Scoped<InvitationService, AppUser>(service =>
+            service.Accept(
+                long.Parse(invitation["usuario"]),
+                invitation["token"],
+                "Filipe",
+                Password
+            )
+        );
 
         Mail.Sent.Clear();
     }
@@ -78,18 +86,23 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
         await using var admin = new NpgsqlConnection(ConnectionTo("postgres"));
         await admin.OpenAsync();
 
-        await using var drop = new NpgsqlCommand($"drop database if exists {database} with (force)", admin);
+        await using var drop = new NpgsqlCommand(
+            $"drop database if exists {database} with (force)",
+            admin
+        );
         await drop.ExecuteNonQueryAsync();
     }
 
-    public async Task<TResult> Scoped<TService, TResult>(Func<TService, Task<TResult>> work) where TService : notnull
+    public async Task<TResult> Scoped<TService, TResult>(Func<TService, Task<TResult>> work)
+        where TService : notnull
     {
         await using var scope = Services.CreateAsyncScope();
 
         return await work(scope.ServiceProvider.GetRequiredService<TService>());
     }
 
-    public Task Scoped<TService>(Func<TService, Task> work) where TService : notnull =>
+    public Task Scoped<TService>(Func<TService, Task> work)
+        where TService : notnull =>
         Scoped<TService, bool>(async service =>
         {
             await work(service);
@@ -102,7 +115,8 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
 
     public Task SendDue() => Scoped<ReminderSender>(sender => sender.SendDue());
 
-    public Task<long> Owner() => Db(db => db.Users.Where(u => u.Email == Email).Select(u => u.Id).FirstAsync());
+    public Task<long> Owner() =>
+        Db(db => db.Users.Where(u => u.Email == Email).Select(u => u.Id).FirstAsync());
 
     /// <summary>Um usuário que já aceitou o convite e tem a senha padrão dos testes.</summary>
     public async Task<long> NewUser(string email)
@@ -115,17 +129,24 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
         var userId = long.Parse(link["usuario"]);
 
         await Scoped<InvitationService, AppUser>(service =>
-            service.Accept(userId, link["token"], email.Split('@')[0], Password));
+            service.Accept(userId, link["token"], email.Split('@')[0], Password)
+        );
 
         return userId;
     }
 
-    public async Task<NewToken> NewToken(long? userId = null, string transport = "header", string[]? permissions = null)
+    public async Task<NewToken> NewToken(
+        long? userId = null,
+        string transport = "header",
+        string[]? permissions = null
+    )
     {
         var owner = userId ?? await Owner();
         var name = $"teste-{Guid.NewGuid():N}"[..20];
 
-        return await Scoped<ClientService, NewToken>(s => s.Create(owner, name, transport, permissions));
+        return await Scoped<ClientService, NewToken>(s =>
+            s.Create(owner, name, transport, permissions)
+        );
     }
 
     public HttpClient Http(string? token = null, string userAgent = "claude-code/1.0")
@@ -133,7 +154,10 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
         var http = CreateClient();
         if (token is not null)
         {
-            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                token
+            );
         }
 
         http.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
@@ -145,7 +169,8 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
         string? token = null,
         string transport = "header",
         string name = "claude-code",
-        string userAgent = "claude-code/1.0")
+        string userAgent = "claude-code/1.0"
+    )
     {
         token ??= (await NewToken()).Token;
 
@@ -159,12 +184,18 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
 
         var client = await McpClient.CreateAsync(
             new HttpClientTransport(options, http, ownsHttpClient: true),
-            new McpClientOptions { ClientInfo = new Implementation { Name = name, Version = "1.0" } });
+            new McpClientOptions
+            {
+                ClientInfo = new Implementation { Name = name, Version = "1.0" },
+            }
+        );
 
         return new Mcp(client);
     }
 
     private static string ConnectionTo(string databaseName) =>
-        new NpgsqlConnectionStringBuilder(ConnectionStrings.Parse(PostgresServer)) { Database = databaseName }
-            .ConnectionString;
+        new NpgsqlConnectionStringBuilder(ConnectionStrings.Parse(PostgresServer))
+        {
+            Database = databaseName,
+        }.ConnectionString;
 }

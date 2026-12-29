@@ -41,12 +41,18 @@ public class UnitTests
     }
 
     [Fact(DisplayName = "RN-09: NFC, LF e sem espaços nas pontas")]
-    public void Normalization() => Assert.Equal("café\nfim", TextRules.Content("  cafe\u0301\r\nfim  "));
+    public void Normalization() =>
+        Assert.Equal("café\nfim", TextRules.Content("  cafe\u0301\r\nfim  "));
 
     [Fact(DisplayName = "DATABASE_URL do Neon vira connection string com pool de 5")]
     public void DatabaseUrl()
     {
-        var builder = new NpgsqlConnectionStringBuilder(ConnectionStrings.Parse("postgresql://user:p%40ss@ep-x.neon.tech/main?sslmode=require"));
-        Assert.Equal(("ep-x.neon.tech", "main", "p@ss", SslMode.Require, 5), (builder.Host, builder.Database, builder.Password, builder.SslMode, builder.MaxPoolSize));
+        var builder = new NpgsqlConnectionStringBuilder(
+            ConnectionStrings.Parse("postgresql://user:p%40ss@ep-x.neon.tech/main?sslmode=require")
+        );
+        Assert.Equal(
+            ("ep-x.neon.tech", "main", "p@ss", SslMode.Require, 5),
+            (builder.Host, builder.Database, builder.Password, builder.SslMode, builder.MaxPoolSize)
+        );
     }
 }

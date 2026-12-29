@@ -12,7 +12,8 @@ public class CommandCounter : DbCommandInterceptor
         DbCommand command,
         CommandEventData data,
         InterceptionResult<DbDataReader> result,
-        CancellationToken cancellation = default)
+        CancellationToken cancellation = default
+    )
     {
         Interlocked.Increment(ref Count);
         return ValueTask.FromResult(result);

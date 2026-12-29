@@ -10,13 +10,15 @@ public class LogCapture : ILoggerProvider, ILogger
     {
         get
         {
-            lock (lines) return string.Join('\n', lines);
+            lock (lines)
+                return string.Join('\n', lines);
         }
     }
 
     public ILogger CreateLogger(string category) => this;
 
-    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
 
     public bool IsEnabled(LogLevel level) => true;
 
@@ -25,9 +27,11 @@ public class LogCapture : ILoggerProvider, ILogger
         EventId id,
         TState state,
         Exception? error,
-        Func<TState, Exception?, string> format)
+        Func<TState, Exception?, string> format
+    )
     {
-        lock (lines) lines.Add($"{format(state, error)} {error}");
+        lock (lines)
+            lines.Add($"{format(state, error)} {error}");
     }
 
     public void Dispose() { }

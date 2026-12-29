@@ -11,7 +11,10 @@ public class PanelTests(App app) : IClassFixture<App>
         using var visitor = app.Visitor();
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/api/me")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/api/clients")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await visitor.GetAsync("/api/clients")).StatusCode
+        );
     }
 
     [Fact(DisplayName = "PN-05: escrita sem cabeçalho, de outra origem ou sem JSON é recusada")]
@@ -27,10 +30,16 @@ public class PanelTests(App app) : IClassFixture<App>
         foreign.Headers.Add("Origin", "https://malicioso.example");
 
         Assert.Equal(HttpStatusCode.Forbidden, (await http.SendAsync(foreign)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await http.PostAsync("/api/areas", new StringContent("name=x"))).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await http.PostAsync("/api/areas", new StringContent("name=x"))).StatusCode
+        );
 
         http.DefaultRequestHeaders.Remove("X-Requested-With");
-        var withoutHeader = await http.PostAsJsonAsync("/api/areas", new { workspaceId, name = "x" });
+        var withoutHeader = await http.PostAsJsonAsync(
+            "/api/areas",
+            new { workspaceId, name = "x" }
+        );
         Assert.Equal(HttpStatusCode.Forbidden, withoutHeader.StatusCode);
     }
 
@@ -41,7 +50,12 @@ public class PanelTests(App app) : IClassFixture<App>
         var (area, topic, subtopic) = await http.Tree("Estrutura");
         var (otherArea, _, _) = await http.Tree("Destino");
 
-        await (await http.PatchAsJsonAsync($"/api/topics/{topic}", new { name = "Renomeado", areaId = otherArea })).Json();
+        await (
+            await http.PatchAsJsonAsync(
+                $"/api/topics/{topic}",
+                new { name = "Renomeado", areaId = otherArea }
+            )
+        ).Json();
         var sameName = await http.PatchAsJsonAsync($"/api/areas/{area}", new { name = "destino" });
         Assert.Equal(HttpStatusCode.Conflict, sameName.StatusCode);
 
@@ -52,9 +66,18 @@ public class PanelTests(App app) : IClassFixture<App>
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Contains("lixeira", await refused.Content.ReadAsStringAsync());
 
-        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"/api/trash/{memory}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"/api/subtopics/{subtopic}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"/api/areas/{area}")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await http.DeleteAsync($"/api/trash/{memory}")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await http.DeleteAsync($"/api/subtopics/{subtopic}")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await http.DeleteAsync($"/api/areas/{area}")).StatusCode
+        );
     }
 
     [Fact(DisplayName = "RN-25, RN-32 e fase 3: editar, reverter, excluir, restaurar com ligações")]
@@ -65,18 +88,40 @@ public class PanelTests(App app) : IClassFixture<App>
         var whole = await http.Memory(subtopic, "descrição");
         var id = await http.Memory(subtopic, "original");
 
-        await (await http.PutAsJsonAsync($"/api/memories/{whole}/links/{id}", new { kind = "part", position = 3 })).Json();
-        await (await http.PutAsJsonAsync(
-            $"/api/memories/{id}", new { expectedVersion = 1, content = "editado", external = true })).Json();
+        await (
+            await http.PutAsJsonAsync(
+                $"/api/memories/{whole}/links/{id}",
+                new { kind = "part", position = 3 }
+            )
+        ).Json();
+        await (
+            await http.PutAsJsonAsync(
+                $"/api/memories/{id}",
+                new
+                {
+                    expectedVersion = 1,
+                    content = "editado",
+                    external = true,
+                }
+            )
+        ).Json();
 
-        var reverted = await (await http.PostAsJsonAsync(
-            $"/api/memories/{id}/revert", new { expectedVersion = 2, toVersion = 1 })).Json();
+        var reverted = await (
+            await http.PostAsJsonAsync(
+                $"/api/memories/{id}/revert",
+                new { expectedVersion = 2, toVersion = 1 }
+            )
+        ).Json();
         var history = await (await http.GetAsync($"/api/memories/{id}/history")).Json();
 
         Assert.Equal(3, reverted.GetProperty("version").GetInt32());
         Assert.Equal(
             ["original", "editado", "original"],
-            history.GetProperty("versions").EnumerateArray().Select(v => v.GetProperty("content").GetString()!));
+            history
+                .GetProperty("versions")
+                .EnumerateArray()
+                .Select(v => v.GetProperty("content").GetString()!)
+        );
 
         await (await http.DeleteAsync($"/api/memories/{id}?expectedVersion=3")).Json();
         var workspaceId = await http.PersonalWorkspace();
@@ -94,30 +139,45 @@ public class PanelTests(App app) : IClassFixture<App>
         Assert.Equal(id, read.GetProperty("related")[0].GetProperty("id").GetInt64());
     }
 
-    [Fact(DisplayName = "Painel: conflito de versão devolve 409 com o estado atual; mover e buscar")]
+    [Fact(
+        DisplayName = "Painel: conflito de versão devolve 409 com o estado atual; mover e buscar"
+    )]
     public async Task ConflictMoveAndSearch()
     {
         using var http = await app.SignedIn();
         var (_, topic, subtopic) = await http.Tree("Conflito");
         var id = await http.Memory(subtopic, "ornitorrinco azul");
-        var target = await (await http.PostAsJsonAsync("/api/subtopics", new { topicId = topic, name = "Outro" })).Id();
+        var target = await (
+            await http.PostAsJsonAsync("/api/subtopics", new { topicId = topic, name = "Outro" })
+        ).Id();
 
-        var conflict = await http.PutAsJsonAsync($"/api/memories/{id}", new { expectedVersion = 7, content = "novo" });
+        var conflict = await http.PutAsJsonAsync(
+            $"/api/memories/{id}",
+            new { expectedVersion = 7, content = "novo" }
+        );
         Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
         Assert.Contains("ornitorrinco", await conflict.Content.ReadAsStringAsync());
 
-        await (await http.PostAsJsonAsync($"/api/memories/{id}/move", new { subtopicId = target })).Json();
+        await (
+            await http.PostAsJsonAsync($"/api/memories/{id}/move", new { subtopicId = target })
+        ).Json();
         var workspaceId = await http.PersonalWorkspace();
-        var found = await (await http.GetAsync($"/api/workspaces/{workspaceId}/search?q=ornitorrinco")).Json();
+        var found = await (
+            await http.GetAsync($"/api/workspaces/{workspaceId}/search?q=ornitorrinco")
+        ).Json();
 
         Assert.Equal(target, found.GetProperty("results")[0].GetProperty("subtopicId").GetInt64());
     }
 
-    [Fact(DisplayName = "PN-07: clientes criados pelo painel valem na hora, e o token não reaparece")]
+    [Fact(
+        DisplayName = "PN-07: clientes criados pelo painel valem na hora, e o token não reaparece"
+    )]
     public async Task Clients()
     {
         using var http = await app.SignedIn();
-        var created = await (await http.PostAsJsonAsync("/api/clients", new { name = "Gemini", transport = "url" })).Json();
+        var created = await (
+            await http.PostAsJsonAsync("/api/clients", new { name = "Gemini", transport = "url" })
+        ).Json();
         var token = created.GetProperty("token").GetString()!;
         var id = created.GetProperty("client").GetProperty("id").GetInt64();
 
@@ -126,7 +186,10 @@ public class PanelTests(App app) : IClassFixture<App>
             await web.Call("workspace_list");
         }
 
-        Assert.DoesNotContain(token, await (await http.GetAsync("/api/clients")).Content.ReadAsStringAsync());
+        Assert.DoesNotContain(
+            token,
+            await (await http.GetAsync("/api/clients")).Content.ReadAsStringAsync()
+        );
 
         var rotation = await (await http.PostAsync($"/api/clients/{id}/rotate", null)).Json();
         var rotated = rotation.GetProperty("token").GetString()!;

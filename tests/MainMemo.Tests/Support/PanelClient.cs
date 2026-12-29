@@ -14,8 +14,11 @@ public static class PanelClient
         return http;
     }
 
-    public static Task<HttpResponseMessage> Login(this HttpClient http, string email, string password = App.Password) =>
-        http.PostAsJsonAsync("/api/auth/login", new { email, password });
+    public static Task<HttpResponseMessage> Login(
+        this HttpClient http,
+        string email,
+        string password = App.Password
+    ) => http.PostAsJsonAsync("/api/auth/login", new { email, password });
 
     public static async Task<HttpClient> SignedIn(this App app, string email = App.Email)
     {
@@ -38,19 +41,26 @@ public static class PanelClient
         (await response.Json()).GetProperty("id").GetInt64();
 
     public static async Task<long> PersonalWorkspace(this HttpClient http) =>
-        (await (await http.GetAsync("/api/me")).Json()).GetProperty("personalWorkspaceId").GetInt64();
+        (await (await http.GetAsync("/api/me")).Json())
+            .GetProperty("personalWorkspaceId")
+            .GetInt64();
 
     /// <summary>Área, tópico e subtópico novos no workspace.</summary>
     public static async Task<(long Area, long Topic, long Subtopic)> Tree(
         this HttpClient http,
         string name,
-        long? workspaceId = null)
+        long? workspaceId = null
+    )
     {
         workspaceId ??= await http.PersonalWorkspace();
 
         var area = await (await http.PostAsJsonAsync("/api/areas", new { workspaceId, name })).Id();
-        var topic = await (await http.PostAsJsonAsync("/api/topics", new { areaId = area, name = "Tópico" })).Id();
-        var subtopic = await (await http.PostAsJsonAsync("/api/subtopics", new { topicId = topic, name = "Geral" })).Id();
+        var topic = await (
+            await http.PostAsJsonAsync("/api/topics", new { areaId = area, name = "Tópico" })
+        ).Id();
+        var subtopic = await (
+            await http.PostAsJsonAsync("/api/subtopics", new { topicId = topic, name = "Geral" })
+        ).Id();
 
         return (area, topic, subtopic);
     }

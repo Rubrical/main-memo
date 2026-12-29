@@ -13,14 +13,24 @@ public class UserAdminTests(App app) : IClassFixture<App>
         using var admin = await app.SignedIn();
 
         Assert.Equal(HttpStatusCode.Forbidden, (await common.GetAsync("/api/users")).StatusCode);
-        var attempt = await common.PostAsJsonAsync("/api/users", new { email = "x@example.com", isAdmin = false });
+        var attempt = await common.PostAsJsonAsync(
+            "/api/users",
+            new { email = "x@example.com", isAdmin = false }
+        );
         Assert.Equal(HttpStatusCode.Forbidden, attempt.StatusCode);
 
-        var invited = await (await admin.PostAsJsonAsync(
-            "/api/users", new { email = "convidada@example.com", isAdmin = false })).Json();
+        var invited = await (
+            await admin.PostAsJsonAsync(
+                "/api/users",
+                new { email = "convidada@example.com", isAdmin = false }
+            )
+        ).Json();
         Assert.True(invited.GetProperty("pending").GetBoolean());
 
-        var repeated = await admin.PostAsJsonAsync("/api/users", new { email = "Convidada@example.com", isAdmin = false });
+        var repeated = await admin.PostAsJsonAsync(
+            "/api/users",
+            new { email = "Convidada@example.com", isAdmin = false }
+        );
         Assert.Equal(HttpStatusCode.Conflict, repeated.StatusCode);
     }
 
@@ -33,7 +43,10 @@ public class UserAdminTests(App app) : IClassFixture<App>
         var (_, _, subtopic) = await owner.Tree("Particular");
         var memory = await owner.Memory(subtopic, "segredo de ninguém");
 
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/memories/{memory}")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await admin.GetAsync($"/api/memories/{memory}")).StatusCode
+        );
     }
 
     [Fact(DisplayName = "Desativar derruba a sessão e os tokens; reativar os devolve")]
@@ -49,7 +62,10 @@ public class UserAdminTests(App app) : IClassFixture<App>
         Assert.Equal(HttpStatusCode.Unauthorized, (await session.GetAsync("/api/me")).StatusCode);
         await Assert.ThrowsAnyAsync<Exception>(() => app.Connect(token));
         using var visitor = app.Visitor();
-        Assert.Equal(HttpStatusCode.BadRequest, (await visitor.Login("desligada@example.com")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await visitor.Login("desligada@example.com")).StatusCode
+        );
 
         await (await admin.PostAsync($"/api/users/{userId}/enable", null)).Json();
         await using var mcp = await app.Connect(token);
@@ -65,7 +81,10 @@ public class UserAdminTests(App app) : IClassFixture<App>
         var self = await admin.PostAsync($"/api/users/{ownerId}/disable", null);
         Assert.Equal(HttpStatusCode.BadRequest, self.StatusCode);
 
-        var demote = await admin.PutAsJsonAsync($"/api/users/{ownerId}/admin", new { isAdmin = false });
+        var demote = await admin.PutAsJsonAsync(
+            $"/api/users/{ownerId}/admin",
+            new { isAdmin = false }
+        );
         Assert.Equal(HttpStatusCode.BadRequest, demote.StatusCode);
     }
 }

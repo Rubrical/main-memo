@@ -11,12 +11,17 @@ public class Mcp(McpClient client) : IAsyncDisposable
     /// <summary>Chama a ferramenta e devolve o JSON, erro inclusive.</summary>
     public async Task<ToolResult> Try(string tool, object? args = null)
     {
-        var arguments = args?.GetType().GetProperties().ToDictionary(p => p.Name, p => p.GetValue(args));
+        var arguments = args
+            ?.GetType()
+            .GetProperties()
+            .ToDictionary(p => p.Name, p => p.GetValue(args));
         var result = await client.CallToolAsync(tool, arguments);
         var text = result.Content.OfType<TextContentBlock>().First().Text;
 
         var isJson = text.StartsWith('{') || text.StartsWith('[');
-        var body = isJson ? JsonDocument.Parse(text).RootElement : JsonSerializer.SerializeToElement(text);
+        var body = isJson
+            ? JsonDocument.Parse(text).RootElement
+            : JsonSerializer.SerializeToElement(text);
 
         return new(result.IsError == true, body);
     }
@@ -29,9 +34,21 @@ public class Mcp(McpClient client) : IAsyncDisposable
         return result.Body;
     }
 
-    public async Task<long> Subtopic(string subtopic, string topic = "Main Memo", string area = "Projetos")
+    public async Task<long> Subtopic(
+        string subtopic,
+        string topic = "Main Memo",
+        string area = "Projetos"
+    )
     {
-        var ids = await Call("subtopic_ensure", new { area, topic, subtopic });
+        var ids = await Call(
+            "subtopic_ensure",
+            new
+            {
+                area,
+                topic,
+                subtopic,
+            }
+        );
 
         return ids.GetProperty("subtopic_id").GetInt64();
     }

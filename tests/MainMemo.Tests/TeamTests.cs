@@ -13,11 +13,18 @@ public class TeamTests(App app) : IClassFixture<App>
         return (team, admin);
     }
 
-    private static Task<HttpResponseMessage> Invite(HttpClient admin, long team, string email, string role = "member") =>
-        admin.PostAsJsonAsync($"/api/teams/{team}/invitations", new { email, role });
+    private static Task<HttpResponseMessage> Invite(
+        HttpClient admin,
+        long team,
+        string email,
+        string role = "member"
+    ) => admin.PostAsJsonAsync($"/api/teams/{team}/invitations", new { email, role });
 
     private async Task<HttpResponseMessage> Accept(HttpClient person, string email) =>
-        await person.PostAsJsonAsync("/api/team-invitations/accept", new { token = app.Mail.LinkSentTo(email)["token"] });
+        await person.PostAsJsonAsync(
+            "/api/team-invitations/accept",
+            new { token = app.Mail.LinkSentTo(email)["token"] }
+        );
 
     private async Task<(long Id, HttpClient Http)> Join(long team, HttpClient admin, string email)
     {
@@ -41,17 +48,28 @@ public class TeamTests(App app) : IClassFixture<App>
 
         await (await Invite(admin, team, "certa@example.com")).Json();
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await Accept(wrong, "certa@example.com")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await Accept(wrong, "certa@example.com")).StatusCode
+        );
         await (await Accept(right, "certa@example.com")).Json();
-        Assert.Equal(HttpStatusCode.BadRequest, (await Accept(right, "certa@example.com")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await Accept(right, "certa@example.com")).StatusCode
+        );
 
         await (await Invite(admin, team, "errada@example.com")).Json();
         app.Time.Advance(TimeSpan.FromDays(8));
         using var later = await app.SignedIn("errada@example.com");
-        Assert.Equal(HttpStatusCode.BadRequest, (await Accept(later, "errada@example.com")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await Accept(later, "errada@example.com")).StatusCode
+        );
     }
 
-    [Fact(DisplayName = "RN-34 e fase 5: membro lê e escreve; excluir e administrar é do autor ou admin")]
+    [Fact(
+        DisplayName = "RN-34 e fase 5: membro lê e escreve; excluir e administrar é do autor ou admin"
+    )]
     public async Task Roles()
     {
         var (team, admin) = await NewTeam("Papéis");
@@ -66,8 +84,14 @@ public class TeamTests(App app) : IClassFixture<App>
         Assert.Equal(HttpStatusCode.Forbidden, others.StatusCode);
         await (await member.DeleteAsync($"/api/memories/{fromMember}?expectedVersion=1")).Json();
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync($"/api/workspaces/{team}/trash")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Invite(member, team, "outra@example.com")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await member.GetAsync($"/api/workspaces/{team}/trash")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await Invite(member, team, "outra@example.com")).StatusCode
+        );
     }
 
     [Fact(DisplayName = "Quem não é da equipe recebe not_found")]
@@ -79,12 +103,23 @@ public class TeamTests(App app) : IClassFixture<App>
         await app.NewUser("fora@example.com");
         using var outsider = await app.SignedIn("fora@example.com");
 
-        Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync($"/api/teams/{team}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync($"/api/memories/{memory}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync($"/api/workspaces/{team}/index")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await outsider.GetAsync($"/api/teams/{team}")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await outsider.GetAsync($"/api/memories/{memory}")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await outsider.GetAsync($"/api/workspaces/{team}/index")).StatusCode
+        );
     }
 
-    [Fact(DisplayName = "RN-35 e RN-36: não fica sem admin; quem sai perde o acesso e o que gravou permanece")]
+    [Fact(
+        DisplayName = "RN-35 e RN-36: não fica sem admin; quem sai perde o acesso e o que gravou permanece"
+    )]
     public async Task LeavingAndRemoval()
     {
         var (team, admin) = await NewTeam("Saídas");
@@ -98,11 +133,16 @@ public class TeamTests(App app) : IClassFixture<App>
 
         await (await member.DeleteAsync($"/api/teams/{team}/members/{memberId}")).Json();
 
-        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync($"/api/memories/{memory}")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await member.GetAsync($"/api/memories/{memory}")).StatusCode
+        );
         await (await admin.GetAsync($"/api/memories/{memory}")).Json();
     }
 
-    [Fact(DisplayName = "Fase 5: o agente de um membro enxerga a equipe pelo MCP, e perde o acesso ao sair")]
+    [Fact(
+        DisplayName = "Fase 5: o agente de um membro enxerga a equipe pelo MCP, e perde o acesso ao sair"
+    )]
     public async Task AgentAccess()
     {
         var (team, admin) = await NewTeam("Agentes");
@@ -110,7 +150,15 @@ public class TeamTests(App app) : IClassFixture<App>
         await using var mcp = await app.Connect((await app.NewToken(memberId)).Token);
 
         var ids = await mcp.Call(
-            "subtopic_ensure", new { area = "Time", topic = "Decisões", subtopic = "Geral", workspace_id = team });
+            "subtopic_ensure",
+            new
+            {
+                area = "Time",
+                topic = "Decisões",
+                subtopic = "Geral",
+                workspace_id = team,
+            }
+        );
         var subtopic = ids.GetProperty("subtopic_id").GetInt64();
         var memory = await mcp.Write(subtopic, "decisão da equipe");
 
