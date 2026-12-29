@@ -74,7 +74,10 @@ public partial class MemoDb(DbContextOptions<MemoDb> options) : DbContext(option
     public static string ConnectionString(string value)
     {
         var builder = new NpgsqlConnectionStringBuilder();
-        if (!value.StartsWith("postgres")) builder.ConnectionString = value;
+        if (!value.StartsWith("postgres"))
+        {
+            builder.ConnectionString = value;
+        }
         else
         {
             var uri = new Uri(value);
