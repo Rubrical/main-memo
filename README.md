@@ -39,7 +39,17 @@ Métricas de CPU, RAM e disco: `scripts/metrics.sh`.
   e convites são do admin.
 - **Agentes:** cada um usa um token com permissões próprias (`memory:read`, `memory:write`, `memory:delete`, `jobs`).
 
-## Implantar no servidor com nginx
+## Implantar com nginx em contêiner (imagens do ghcr)
+
+O CI publica `main-memo-api` e `main-memo-web` no ghcr a cada push na `main`. No servidor bastam
+`deploy/compose.server.yaml` e um `.env` (modelo em `deploy/.env.server.example`); os blocos do nginx estão em
+`deploy/nginx-container.conf`.
+
+```bash
+docker compose -f compose.server.yaml pull && docker compose -f compose.server.yaml up -d   # instalar e atualizar
+```
+
+## Implantar com nginx instalado no sistema
 
 O nginx do servidor faz o HTTPS e entrega o painel. A API roda em um contêiner preso em `127.0.0.1`.
 Precisa de Docker (ou Podman), do plugin Compose e do certbot.

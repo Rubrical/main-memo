@@ -7,7 +7,7 @@ TARGET=${1:-/var/www/main-memo}
 ENGINE=$(command -v docker || command -v podman)
 
 rm -rf deploy/web
-"$ENGINE" build -f src/main-memo-web/Dockerfile --output deploy/web .
+"$ENGINE" build -f src/main-memo-web/Dockerfile --target files --output deploy/web .
 chmod -R a+rX deploy/web      # o build cria a pasta só para o dono; o nginx precisa ler
 
 SUDO=""
