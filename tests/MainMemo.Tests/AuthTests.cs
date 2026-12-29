@@ -199,12 +199,9 @@ public class AuthTests(App app) : IClassFixture<App>
         await Post($"/mcp/{token}");
         await Post($"/mcp/{token}/extra", body: "lixo");
 
-        Assert.DoesNotContain(token, app.Logs.Text);
-        Assert.DoesNotContain(token[3..], app.Logs.Text);
-
-        var files = ReadLogFiles();
-        Assert.NotEmpty(files);
-        Assert.DoesNotContain(token[3..], files);
+        var logs = ReadLogFiles();
+        Assert.NotEmpty(logs);
+        Assert.DoesNotContain(token[3..], logs);
     }
 
     /// <summary>Os arquivos ficam abertos pelo Serilog, por isso o FileShare.</summary>

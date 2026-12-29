@@ -1,7 +1,11 @@
 using MainMemo.Api.Cli;
 using MainMemo.Api.Hosting;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseSerilog(
+    (context, logger) => logger.ReadFrom.Configuration(context.Configuration),
+    preserveStaticLogger: true); // cada host com o seu logger: os testes sobem vários ao mesmo tempo
 builder.AddApiServices();
 
 var app = builder.Build();

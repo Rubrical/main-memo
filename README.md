@@ -57,7 +57,7 @@ Se o convite do administrador não chegar:
 ## Logs
 
 A API escreve no console e em `logs/main-memo-AAAAMMDD.log` (no servidor, no volume `logs`). São apagados após
-30 dias. `LOG_DIR` muda a pasta; os níveis ficam em `appsettings.json`.
+30 dias. Pasta, retenção e níveis ficam na seção `Serilog` do `appsettings.json`.
 
 ```bash
 docker compose -f compose.server.yaml exec api sh -c 'tail -n 100 logs/*.log'

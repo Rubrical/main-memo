@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -33,7 +32,6 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
         new(new DateTimeOffset(2027, 1, 5, 12, 0, 0, TimeSpan.Zero));
     public FakeEmail Mail { get; } = new();
     public CommandCounter Commands { get; } = new();
-    public LogCapture Logs { get; } = new();
 
     /// <summary>Alto de propósito: o relógio dos testes fica parado no mesmo minuto.</summary>
     public int AuthRequestsPerMinute { get; init; } = 1000;
@@ -54,14 +52,13 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Production");
         builder.UseWebRoot(webRoot);
         builder.UseSetting("DATABASE_URL", ConnectionString);
-        builder.UseSetting("LOG_DIR", LogDirectory);
+        builder.UseSetting("Serilog:WriteTo:File:Args:path", Path.Combine(LogDirectory, "teste-.log"));
         builder.UseSetting("BOOTSTRAP_EMAIL", Email);
         builder.UseSetting("PUBLIC_URL", "http://localhost");
         builder.UseSetting("SCHEDULER_ENABLED", "false");
         builder.UseSetting("EMAIL_HOST", "");
         builder.UseSetting("AUTH_REQUESTS_PER_MINUTE", AuthRequestsPerMinute.ToString());
 
-        builder.ConfigureLogging(logging => logging.ClearProviders().AddProvider(Logs));
         builder.ConfigureServices(services =>
         {
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Time));
