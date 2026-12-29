@@ -7,6 +7,7 @@ using MainMemo.Core.Users;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -52,7 +53,11 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Production");
         builder.UseWebRoot(webRoot);
         builder.UseSetting("DATABASE_URL", ConnectionString);
-        builder.UseSetting("Serilog:WriteTo:File:Args:path", Path.Combine(LogDirectory, "teste-.log"));
+        // Vence o appsettings.json, o que o UseSetting não faz.
+        builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Serilog:WriteTo:File:Args:path"] = Path.Combine(LogDirectory, "teste-.log"),
+        }));
         builder.UseSetting("BOOTSTRAP_EMAIL", Email);
         builder.UseSetting("PUBLIC_URL", "http://localhost");
         builder.UseSetting("SCHEDULER_ENABLED", "false");
