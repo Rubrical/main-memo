@@ -9,9 +9,6 @@ services:
     env_file: .env
     mem_limit: 300m
     volumes:
-      - logs:/app/logs
+      - ./logs:/app/logs:z    # antes de subir: mkdir logs && sudo chown 1654:1654 logs
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"    # nunca publique fora do 127.0.0.1
-
-volumes:
-  logs:

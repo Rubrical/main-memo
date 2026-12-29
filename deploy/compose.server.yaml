@@ -8,11 +8,8 @@ services:
     env_file: .env
     mem_limit: 300m
     volumes:
-      - logs:/app/logs        # os logs sobrevivem a atualizações
+      - ./logs:/app/logs:z    # antes de subir: mkdir logs && sudo chown 1654:1654 logs
     networks: [proxy]
-
-volumes:
-  logs:
 
 networks:
   proxy:

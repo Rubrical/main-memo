@@ -56,11 +56,14 @@ Se o convite do administrador não chegar:
 
 ## Logs
 
-A API escreve no console e em `logs/main-memo-AAAAMMDD.log` (no servidor, no volume `logs`). São apagados após
+A API escreve no console e em `logs/main-memo-AAAAMMDD.log` (no servidor, na pasta `logs` ao lado do compose). São apagados após
 30 dias. Pasta, retenção e níveis ficam na seção `Serilog` do `appsettings.json`.
 
+A API roda com o usuário 1654, então a pasta precisa ser dele. Antes da primeira subida:
+
 ```bash
-docker compose -f compose.server.yaml exec api sh -c 'tail -n 100 logs/*.log'
+mkdir -p logs && sudo chown 1654:1654 logs      # com Podman sem root: podman unshare chown 1654:1654 logs
+tail -n 100 logs/*.log
 ```
 
 ## Conectar um agente

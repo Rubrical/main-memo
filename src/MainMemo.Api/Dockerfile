@@ -17,6 +17,6 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
 COPY --from=panel /web/dist ./wwwroot
-RUN mkdir logs && chown $APP_UID logs    # o volume de logs herda este dono
+RUN mkdir logs && chown $APP_UID logs    # APP_UID é 1654; a pasta montada precisa do mesmo dono
 USER $APP_UID
 ENTRYPOINT ["dotnet", "MainMemo.Api.dll"]
