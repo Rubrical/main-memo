@@ -39,34 +39,20 @@ Métricas de CPU, RAM e disco: `scripts/metrics.sh`.
   e convites são do admin.
 - **Agentes:** cada um usa um token com permissões próprias (`memory:read`, `memory:write`, `memory:delete`, `jobs`).
 
-## Implantar com nginx em contêiner (imagens do ghcr)
+## Implantar no servidor
 
-O CI publica `main-memo-api` e `main-memo-web` no ghcr a cada push na `main`. No servidor bastam
-`deploy/compose.server.yaml` e um `.env` (modelo em `deploy/.env.server.example`); os blocos do nginx estão em
-`deploy/nginx-container.conf`.
+A API e o painel saem em uma imagem só: o build do painel vai para `wwwroot` e o Kestrel o entrega.
+O CI publica `ghcr.io/SEU_USUARIO/main-memo-api` a cada push na `main`.
+
+No servidor bastam `deploy/compose.server.yaml` e um `.env` ao lado (modelo em `deploy/.env.server.example`).
+Os blocos para o nginx em contêiner estão em `deploy/nginx.conf`; ele faz o HTTPS e encaminha tudo para a API.
 
 ```bash
 docker compose -f compose.server.yaml pull && docker compose -f compose.server.yaml up -d   # instalar e atualizar
 ```
 
-## Implantar com nginx instalado no sistema
-
-O nginx do servidor faz o HTTPS e entrega o painel. A API roda em um contêiner preso em `127.0.0.1`.
-Precisa de Docker (ou Podman), do plugin Compose e do certbot.
-
-1. Aponte o DNS do domínio para o servidor e clone o repositório nele.
-2. `cp deploy/.env.example deploy/.env && chmod 600 deploy/.env` e preencha `DATABASE_URL`, `PUBLIC_URL`,
-   `BOOTSTRAP_EMAIL`, `EMAIL_*` e `BACKUP_PASSPHRASE`.
-3. Painel: `deploy/publish-web.sh` (gera em contêiner e copia para `/var/www/main-memo`).
-4. API: `cd deploy && docker compose up -d --build`. As tabelas são criadas na subida.
-5. Certificado: `sudo certbot certonly --nginx -d SEU.DOMINIO`.
-6. nginx: copie `deploy/nginx.conf` para `/etc/nginx/conf.d/main-memo.conf`, troque `memo.exemplo.com` pelo
-   seu domínio e rode `sudo nginx -t && sudo systemctl reload nginx`.
-   Em Fedora, RHEL e derivados: `sudo setsebool -P httpd_can_network_connect 1`.
-7. Abra o e-mail de convite e crie sua senha. Se não chegar:
-   `docker compose exec api dotnet MainMemo.Api.dll user link --email SEU@EMAIL`.
-
-Para atualizar: `git pull`, repita os passos 3 e 4.
+Se o convite do administrador não chegar:
+`docker compose -f compose.server.yaml exec api dotnet MainMemo.Api.dll user link --email SEU@EMAIL`.
 
 ## Conectar um agente
 

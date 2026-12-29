@@ -1,4 +1,4 @@
-# Só a API. O nginx do servidor faz o HTTPS, entrega o painel e encaminha /api e /mcp.
+# Constrói a imagem (API e painel) a partir do código. O HTTPS fica com um nginx na frente.
 services:
   api:
     build:

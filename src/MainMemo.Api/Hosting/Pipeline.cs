@@ -11,6 +11,8 @@ public static class Pipeline
     {
         app.UseForwardedHeaders();
         app.UseMiddleware<UrlTokenMiddleware>(); // TK-16: antes do roteamento
+        app.UseSecurityHeaders();
+        app.UsePanelFiles();
         app.UseRouting(); // TK-17
         app.UseMiddleware<ErrorMiddleware>();
 
@@ -27,6 +29,7 @@ public static class Pipeline
         app.MapHealthChecks();
         app.MapMcp("/mcp");
         app.MapPanelApi();
+        app.MapPanelFallback();
 
         if (app.Environment.IsDevelopment()) app.MapOpenApi();
     }

@@ -4,12 +4,13 @@
 |---|---|---|
 | §2 Monorepo | Regras em `src/MainMemo.Core`, host em `src/MainMemo.Api` | Separar responsabilidades |
 | §2, §12 | nginx do servidor no lugar de Caddy e Cloudflare Tunnel; um só domínio para painel e MCP | Decisão do projeto |
+| §2, §12 | O Kestrel entrega o painel a partir de `wwwroot` | Uma imagem e um contêiner só |
 | §9, PN-01 a PN-03 | Login próprio (ASP.NET Core Identity, cookie de sessão) no lugar do Cloudflare Access | Decisão do projeto |
 | PN-04 | Sem sessão, a API responde 401 e o painel vai para `/entrar` | Consequência do login próprio |
 | PN-08 | Não existe mais usuário fixo de desenvolvimento | O login funciona igual em qualquer ambiente |
 | TK-08 | O IP vem do `X-Forwarded-For` posto pelo nginx | A API só escuta em `127.0.0.1` |
 | TK-19 | No nginx, `/mcp/` fica sem access log e sem error log | O nginx não filtra o error log; o token apareceria |
-| OP-06 | A API publica uma porta, presa em `127.0.0.1` | O nginx roda fora do Compose |
+| OP-06 | No servidor a API não publica porta (rede do nginx); o `compose.yaml` local publica em `127.0.0.1` | O nginx está em outro Compose |
 | §2 Testes | Postgres em contêiner Podman (`scripts/db.sh`), sem Testcontainers | Decisão do projeto |
 | §12 E-mail | SMTP do Gmail (porta 587) | Decisão do projeto |
 | TK-06 | A CLI `client create` roda em outro processo: reinicie a API (ou espere a hora cheia) | Não há aviso entre processos |

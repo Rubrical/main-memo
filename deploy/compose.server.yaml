@@ -1,4 +1,4 @@
-# Servidor com nginx em contêiner: imagens prontas do ghcr, na mesma rede do nginx, sem publicar portas.
+# Servidor com nginx em contêiner: imagem pronta do ghcr, na mesma rede do nginx, sem publicar portas.
 # Basta este arquivo e o .env ao lado dele.
 services:
   api:
@@ -7,13 +7,6 @@ services:
     restart: unless-stopped
     env_file: .env
     mem_limit: 300m
-    networks: [proxy]
-
-  web:
-    image: ghcr.io/${GHCR_OWNER}/main-memo-web:latest
-    container_name: main-memo-web
-    restart: unless-stopped
-    mem_limit: 32m
     networks: [proxy]
 
 networks:

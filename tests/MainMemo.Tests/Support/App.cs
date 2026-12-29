@@ -38,11 +38,19 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Alto de propósito: o relógio dos testes fica parado no mesmo minuto.</summary>
     public int AuthRequestsPerMinute { get; init; } = 1000;
 
+    /// <summary>Um painel de mentira, para testar como o Kestrel o entrega.</summary>
+    private readonly string webRoot = Directory.CreateTempSubdirectory("mm_web_").FullName;
+
     public string ConnectionString => ConnectionTo(database);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        Directory.CreateDirectory(Path.Combine(webRoot, "assets"));
+        File.WriteAllText(Path.Combine(webRoot, "index.html"), "<title>painel</title>");
+        File.WriteAllText(Path.Combine(webRoot, "assets", "app.js"), "// app");
+
         builder.UseEnvironment("Production");
+        builder.UseWebRoot(webRoot);
         builder.UseSetting("DATABASE_URL", ConnectionString);
         builder.UseSetting("BOOTSTRAP_EMAIL", Email);
         builder.UseSetting("PUBLIC_URL", "http://localhost");
@@ -81,6 +89,7 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
+        Directory.Delete(webRoot, recursive: true);
         NpgsqlConnection.ClearAllPools();
 
         await using var admin = new NpgsqlConnection(ConnectionTo("postgres"));

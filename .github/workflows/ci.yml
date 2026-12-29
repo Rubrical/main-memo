@@ -22,9 +22,8 @@ jobs:
       - run: npm ci && npm run build
         working-directory: src/main-memo-web
       - run: docker build -f src/MainMemo.Api/Dockerfile -t main-memo-api .
-      - run: docker build -f src/main-memo-web/Dockerfile -t main-memo-web .
 
-  # Só depois dos testes, e só na main: publica as imagens no ghcr com o token do próprio Actions.
+  # Só depois dos testes, e só na main: publica a imagem no ghcr com o token do próprio Actions.
   publish:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -41,9 +40,6 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build e push
         run: |
-          OWNER=${GITHUB_REPOSITORY_OWNER,,}
-          for app in api:src/MainMemo.Api web:src/main-memo-web; do
-            IMAGE=ghcr.io/$OWNER/main-memo-${app%%:*}
-            docker build -f ${app#*:}/Dockerfile -t $IMAGE:latest -t $IMAGE:$GITHUB_SHA .
-            docker push --all-tags $IMAGE
-          done
+          IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/main-memo-api
+          docker build -f src/MainMemo.Api/Dockerfile -t $IMAGE:latest -t $IMAGE:$GITHUB_SHA .
+          docker push --all-tags $IMAGE
