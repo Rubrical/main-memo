@@ -1,27 +1,179 @@
-:root { color-scheme: light dark; --line: light-dark(#d9dde3, #333a44); --soft: light-dark(#f5f6f8, #1b1f26); --accent: light-dark(#0b5cad, #7db7f5); --danger: light-dark(#b3261e, #ff8a80); font: 15px/1.5 system-ui, sans-serif; }
-body { margin: 0; }
-a { color: var(--accent); }
-header { display: flex; gap: 1.5rem; padding: .75rem 1.5rem; border-bottom: 1px solid var(--line); }
-header a:first-child { font-weight: 700; margin-right: auto; }
-main { padding: 1.5rem; }
-.columns { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 2rem; }
-@media (max-width: 45rem) { .columns { grid-template-columns: 1fr; } }
-aside ul { list-style: none; padding-left: .5rem; margin: 0; }
-aside h3, aside h4 { margin: .75rem 0 .25rem; }
-aside a.active { font-weight: 700; }
-.content { max-width: 52rem; }
-.card { display: block; border: 1px solid var(--line); border-radius: 8px; padding: .75rem 1rem; margin-bottom: .75rem; color: inherit; text-decoration: none; }
-a.card:hover { background: var(--soft); }
-.alert { border-color: var(--danger); }
-.row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; }
-.indent { margin-left: 1.5rem; }
-.depth-2 { margin-left: 2rem; }
-.text { white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0; }
-.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-input, select, textarea, button { font: inherit; padding: .35rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: Field; color: FieldText; }
-textarea { box-sizing: border-box; width: 100%; display: block; margin-bottom: .5rem; }
-button { background: var(--soft); cursor: pointer; }
-.danger, .error { color: var(--danger); }
-ins { background: light-dark(#d7f5dd, #1f4d2b); text-decoration: none; }
-del { background: light-dark(#fbdedc, #5c2723); }
-.token code { display: block; overflow-wrap: anywhere; padding: .5rem; background: var(--soft); }
+:root {
+  color-scheme: light dark;
+  --line: light-dark(#d9dde3, #333a44);
+  --soft: light-dark(#f5f6f8, #1b1f26);
+  --accent: light-dark(#0b5cad, #7db7f5);
+  --danger: light-dark(#b3261e, #ff8a80);
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+header a:first-child {
+  font-weight: 700;
+  margin-right: auto;
+}
+
+main {
+  padding: 1.5rem;
+}
+
+.auth {
+  max-width: 22rem;
+  margin: 3rem auto;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: 2rem;
+}
+
+@media (max-width: 45rem) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+aside ul {
+  list-style: none;
+  padding-left: 0.5rem;
+  margin: 0;
+}
+
+aside h3,
+aside h4 {
+  margin: 0.75rem 0 0.25rem;
+}
+
+aside a.active {
+  font-weight: 700;
+}
+
+.content {
+  max-width: 52rem;
+}
+
+.card {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.card:hover {
+  background: var(--soft);
+}
+
+.alert {
+  border-color: var(--danger);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.stack label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.stack button {
+  align-self: flex-start;
+}
+
+.indent {
+  margin-left: 1.5rem;
+}
+
+.depth-2 {
+  margin-left: 2rem;
+}
+
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0.25rem 0;
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: Field;
+  color: FieldText;
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+button {
+  background: var(--soft);
+  cursor: pointer;
+}
+
+.danger,
+.error {
+  color: var(--danger);
+}
+
+ins {
+  background: light-dark(#d7f5dd, #1f4d2b);
+  text-decoration: none;
+}
+
+del {
+  background: light-dark(#fbdedc, #5c2723);
+}
+
+.token code {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 0.5rem;
+  background: var(--soft);
+}
