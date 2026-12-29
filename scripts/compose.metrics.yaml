@@ -1,0 +1,6 @@
+# Só para medir: não convida ninguém nem envia e-mail.
+services:
+  api:
+    environment:
+      BOOTSTRAP_EMAIL: ""
+      EMAIL_HOST: ""

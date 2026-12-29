@@ -8,7 +8,8 @@ URL=${DATABASE_URL:-$(env_value DATABASE_URL)}
 PASSPHRASE=${BACKUP_PASSPHRASE:-$(env_value BACKUP_PASSPHRASE)}
 [ -n "$PASSPHRASE" ] || { echo "Defina BACKUP_PASSPHRASE" >&2; exit 1; }
 DIR=${BACKUP_DIR:-backups}
-PG_DUMP=${PG_DUMP:-docker run --rm --network=host docker.io/library/postgres:18-alpine pg_dump}
+ENGINE=$(command -v docker || command -v podman || true)
+PG_DUMP=${PG_DUMP:-$ENGINE run --rm --network=host docker.io/library/postgres:18-alpine pg_dump}
 mkdir -p "$DIR"
 FILE="$DIR/main-memo-$(date +%F).sql.gz.gpg"
 $PG_DUMP --no-owner --no-privileges "$URL" | gzip | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 -o "$FILE.tmp" 3<<<"$PASSPHRASE"
