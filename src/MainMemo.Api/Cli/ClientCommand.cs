@@ -1,7 +1,6 @@
-using MainMemo.Core;
 using MainMemo.Core.Clients;
-using MainMemo.Core.Data;
-using Microsoft.EntityFrameworkCore;
+using MainMemo.Core.Users;
+using static MainMemo.Api.Cli.CommandLine;
 
 namespace MainMemo.Api.Cli;
 
@@ -13,56 +12,28 @@ public static class ClientCommand
 
     public static async Task<int> Run(IServiceProvider services, string[] args)
     {
-        await using var scope = services.CreateAsyncScope();
-        var email = Option(args, "email") ?? services.GetRequiredService<IConfiguration>()["BOOTSTRAP_EMAIL"];
-        var name = Option(args, "name");
+        var email = args.Option("email") ?? services.GetRequiredService<IConfiguration>()["BOOTSTRAP_EMAIL"];
+        var name = args.Option("name");
 
         if (args is not ["client", "create", ..] || name is null || string.IsNullOrWhiteSpace(email))
         {
             return Fail(Usage);
         }
 
-        var userId = await FindUser(scope.ServiceProvider.GetRequiredService<MemoDb>(), email);
-        if (userId == 0) return Fail($"Usuário {email} não existe.");
+        var user = await services.GetRequiredService<UserDirectory>().FindByEmail(email);
+        if (user is null) return Fail($"Usuário {email} não existe.");
 
-        try
-        {
-            var created = await scope.ServiceProvider.GetRequiredService<ClientService>().Create(
-                userId,
-                name,
-                Option(args, "transport") ?? Transport.Header,
-                Option(args, "permissions")?.Split(','));
+        var created = await services.GetRequiredService<ClientService>().Create(
+            user.Id,
+            name,
+            args.Option("transport") ?? Transport.Header,
+            args.Option("permissions")?.Split(','));
 
-            Console.WriteLine($"""
-                Cliente #{created.Client.Id} criado. O token aparece só agora:
-                {created.Token}
-                Reinicie a API para ele valer já (ou espere a próxima hora cheia).
-                """);
-            return 0;
-        }
-        catch (DomainException error)
-        {
-            return Fail(error.Message);
-        }
-    }
-
-    private static string? Option(string[] args, string name)
-    {
-        var index = Array.IndexOf(args, $"--{name}");
-
-        return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
-    }
-
-    private static Task<long> FindUser(MemoDb db, string email)
-    {
-        var address = email.ToLowerInvariant();
-
-        return db.Users.Where(user => user.Email.ToLower() == address).Select(user => user.Id).FirstOrDefaultAsync();
-    }
-
-    private static int Fail(string message)
-    {
-        Console.Error.WriteLine(message);
-        return 1;
+        Console.WriteLine($"""
+            Cliente #{created.Client.Id} criado. O token aparece só agora:
+            {created.Token}
+            Reinicie a API para ele valer já (ou espere a próxima hora cheia).
+            """);
+        return 0;
     }
 }

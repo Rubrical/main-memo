@@ -55,6 +55,7 @@ public class ReminderSender(
             update job set status = 'sending', sending_since = {now}, attempts = attempts + 1
              where id = {pending.JobId} and status = 'scheduled' and due_at = {pending.DueAt}
                and version = {pending.Version}
+               and exists (select 1 from app_user u where u.id = job.user_id and u.disabled_at is null)
             """, cancellation);
 
         return rows > 0;

@@ -6,7 +6,9 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "DATABASE_URL": "Host=localhost;Port=54329;Username=postgres;Database=main_memo",
-        "BOOTSTRAP_EMAIL": "eu@localhost"
+        "BOOTSTRAP_EMAIL": "eu@localhost.dev",
+        "PUBLIC_URL": "http://localhost:5173",
+        "EMAIL_HOST": ""
       }
     }
   }

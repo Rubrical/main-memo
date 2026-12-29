@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using MainMemo.Core.Auth;
 using MainMemo.Core.Clients;
 using MainMemo.Core;
 using Microsoft.EntityFrameworkCore;

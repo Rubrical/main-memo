@@ -19,7 +19,10 @@ public static class Pipeline
             mcp => mcp.UseMiddleware<McpAuthMiddleware>());
         app.UseWhen(
             context => context.Request.Path.StartsWithSegments("/api"),
-            api => api.UseMiddleware<PanelAuthMiddleware>());
+            api => api.UseMiddleware<CsrfMiddleware>());
+
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         app.MapHealthChecks();
         app.MapMcp("/mcp");

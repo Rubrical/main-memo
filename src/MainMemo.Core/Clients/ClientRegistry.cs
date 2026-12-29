@@ -15,6 +15,7 @@ public class ClientRegistry
         var clients = await db.Clients
             .AsNoTracking()
             .Where(client => client.Status != ClientStatus.Revoked)
+            .Where(client => db.Users.Any(user => user.Id == client.UserId && user.DisabledAt == null))
             .ToListAsync();
 
         byHash = new(clients.ToDictionary(client => Key(client.TokenHash)));

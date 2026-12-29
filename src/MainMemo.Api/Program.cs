@@ -7,11 +7,12 @@ builder.AddApiServices();
 var app = builder.Build();
 await app.PrepareDatabase();
 
-if (args is ["client", ..])
+if (AdminCommands.Matches(args))
 {
-    return await ClientCommand.Run(app.Services, args);
+    return await AdminCommands.Run(app.Services, args);
 }
 
+await app.EnsureFirstAdmin();
 await app.LoadClientCache();
 app.UseApiPipeline();
 

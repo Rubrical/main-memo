@@ -8,15 +8,13 @@ namespace MainMemo.Api.Hosting;
 
 public static class ApiServices
 {
-    private static readonly string[] PrivateNetworks = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
-
     public static void AddApiServices(this WebApplicationBuilder builder)
     {
         var services = builder.Services;
 
         services.AddMainMemo();
         services.AddHttpContextAccessor();
-        services.AddSingleton<IAccessKeys, CloudflareAccessKeys>().AddHttpClient();
+        services.AddSessionCookie();
         services.AddOpenApi();
         services.AddMemoMcp();
         services.Configure<ForwardedHeadersOptions>(TrustReverseProxy);
@@ -27,13 +25,13 @@ public static class ApiServices
         }
     }
 
+    /// <summary>
+    /// A porta da API só é publicada em 127.0.0.1: quem chega é o nginx do servidor, e o que ele informa vale.
+    /// </summary>
     private static void TrustReverseProxy(ForwardedHeadersOptions options)
     {
-        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
-
-        foreach (var network in PrivateNetworks)
-        {
-            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
-        }
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
     }
 }

@@ -1,8 +1,10 @@
+using MainMemo.Api.Auth;
 using MainMemo.Core;
 
 namespace MainMemo.Api.Endpoints;
 
 public static class HttpContextActor
 {
-    public static Actor Actor(this HttpContext context) => (Actor)context.Items[typeof(Actor)]!;
+    /// <summary>O usuário logado no painel.</summary>
+    public static Actor Actor(this HttpContext context) => Core.Actor.Panel(context.User.UserId());
 }

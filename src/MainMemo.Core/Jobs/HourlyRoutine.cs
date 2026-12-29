@@ -40,6 +40,7 @@ public class HourlyRoutine(
         var upcoming = await db.Jobs
             .AsNoTracking()
             .Where(job => job.Kind == JobKind.Reminder && job.Status == JobStatus.Scheduled && job.DueAt <= horizon)
+            .Where(job => db.Users.Any(user => user.Id == job.UserId && user.DisabledAt == null))
             .ToListAsync(cancellation);
 
         foreach (var job in upcoming)

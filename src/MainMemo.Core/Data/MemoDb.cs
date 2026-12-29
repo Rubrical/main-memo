@@ -1,12 +1,19 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace MainMemo.Core.Data;
 
-public class MemoDb(DbContextOptions<MemoDb> options) : DbContext(options)
+public class MemoDb(DbContextOptions<MemoDb> options)
+    : IdentityUserContext<AppUser, long>(options), IDataProtectionKeyContext
 {
-    public DbSet<AppUser> Users => Set<AppUser>();
+    /// <summary>Chaves que assinam o cookie e os links enviados por e-mail.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<WorkspaceMember> Members => Set<WorkspaceMember>();
+    public DbSet<WorkspaceInvite> Invites => Set<WorkspaceInvite>();
 
     public DbSet<ApiClient> Clients => Set<ApiClient>();
     public DbSet<SecurityEvent> SecurityEvents => Set<SecurityEvent>();
@@ -28,6 +35,7 @@ public class MemoDb(DbContextOptions<MemoDb> options) : DbContext(options)
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        base.OnModelCreating(model);
         MapTables(model);
         MapKeys(model);
         MapColumnTypes(model);
@@ -38,6 +46,11 @@ public class MemoDb(DbContextOptions<MemoDb> options) : DbContext(options)
     private static void MapTables(ModelBuilder model)
     {
         model.Entity<AppUser>().ToTable("app_user");
+        model.Entity<IdentityUserClaim<long>>().ToTable("user_claim");
+        model.Entity<IdentityUserLogin<long>>().ToTable("user_login");
+        model.Entity<IdentityUserToken<long>>().ToTable("user_token");
+        model.Entity<DataProtectionKey>().ToTable("data_protection_key");
+        model.Entity<WorkspaceInvite>().ToTable("workspace_invite");
         model.Entity<Workspace>().ToTable("workspace");
         model.Entity<WorkspaceMember>().ToTable("workspace_member");
         model.Entity<ApiClient>().ToTable("api_client");
@@ -61,6 +74,7 @@ public class MemoDb(DbContextOptions<MemoDb> options) : DbContext(options)
 
     private static void MapColumnTypes(ModelBuilder model)
     {
+        model.Entity<AppUser>().Property(x => x.Email).HasColumnType("text").IsRequired();
         model.Entity<SecurityEvent>().Property(x => x.Detail).HasColumnType("jsonb");
         model.Entity<Job>().Property(x => x.AnchorLocal).HasColumnType("timestamp without time zone");
         model.Entity<Job>().Property(x => x.Version).IsConcurrencyToken();

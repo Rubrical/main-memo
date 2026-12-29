@@ -1,11 +1,16 @@
 namespace MainMemo.Api.Endpoints;
 
-/// <summary>API do painel (seção 9): camada fina sobre os mesmos serviços do MCP.</summary>
+/// <summary>API do painel: camada fina sobre os mesmos serviços do MCP. Exige login, salvo em /auth.</summary>
 public static class PanelApi
 {
     public static void MapPanelApi(this WebApplication app)
     {
-        var api = app.MapGroup("/api");
+        var api = app.MapGroup("/api").RequireAuthorization();
+
+        api.MapAuthEndpoints();
+        api.MapAccountEndpoints();
+        api.MapUserEndpoints();
+        api.MapTeamEndpoints();
 
         api.MapWorkspaceEndpoints();
         api.MapStructureEndpoints();
