@@ -46,7 +46,7 @@ public class UnitTests
     [Fact(DisplayName = "DATABASE_URL do Neon vira connection string com pool de 5")]
     public void DatabaseUrl()
     {
-        var builder = new NpgsqlConnectionStringBuilder(MemoDb.ConnectionString("postgresql://user:p%40ss@ep-x.neon.tech/main?sslmode=require"));
+        var builder = new NpgsqlConnectionStringBuilder(ConnectionStrings.Parse("postgresql://user:p%40ss@ep-x.neon.tech/main?sslmode=require"));
         Assert.Equal(("ep-x.neon.tech", "main", "p@ss", SslMode.Require, 5), (builder.Host, builder.Database, builder.Password, builder.SslMode, builder.MaxPoolSize));
     }
 }

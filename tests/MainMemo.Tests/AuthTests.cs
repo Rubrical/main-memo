@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using MainMemo.Core.Auth;
+using MainMemo.Core.Clients;
 using MainMemo.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,7 +49,7 @@ public class AuthTests(App app) : IClassFixture<App>
         Assert.Equal(HttpStatusCode.Unauthorized, await Post("/mcp", url));
         Assert.Equal(HttpStatusCode.OK, await Post($"/mcp/{url}"));
         var owner = await app.Owner();
-        await Assert.ThrowsAsync<DomainException>(() => app.NewToken(owner, "url", [Actor.Read, Actor.Delete]));
+        await Assert.ThrowsAsync<DomainException>(() => app.NewToken(owner, "url", [Permissions.Read, Permissions.Delete]));
         await Assert.ThrowsAnyAsync<Exception>(() => app.Db(db => db.Database.ExecuteSqlAsync($"update api_client set permissions = array['memory:delete'] where transport = 'url'")));
 
         await using var web = await app.Connect(url, "url", "gemini");
@@ -63,7 +64,7 @@ public class AuthTests(App app) : IClassFixture<App>
         var stored = await app.Db(db => db.Clients.AsNoTracking().FirstAsync(c => c.Id == created.Client.Id));
 
         Assert.StartsWith("mm_", created.Token);
-        Assert.Equal(Token.Hash(created.Token), stored.TokenHash);
+        Assert.Equal(ApiToken.Hash(created.Token), stored.TokenHash);
         Assert.Equal(created.Token[..8], stored.TokenPrefix);
     }
 
@@ -86,7 +87,7 @@ public class AuthTests(App app) : IClassFixture<App>
         Assert.True(await app.Db(db => db.SecurityEvents.AnyAsync(e => e.ClientId == created.Client.Id && e.Kind == "mismatch_blocked")));
 
         var owner = await app.Owner();
-        await app.Scoped<ClientService, ClientInfo>(s => s.Unblock(Actor.Panel(owner), created.Client.Id)); // TK-15
+        await app.Scoped<ClientService, ClientSummary>(s => s.Unblock(Actor.Panel(owner), created.Client.Id)); // TK-15
         Assert.Equal(HttpStatusCode.OK, await Post("/mcp", created.Token, body: Initialize("outro-app")));
     }
 
@@ -96,9 +97,9 @@ public class AuthTests(App app) : IClassFixture<App>
         var created = await app.NewToken();
         var owner = await app.Owner();
         var cached = app.Services.GetRequiredService<ClientRegistry>().Find(created.Token)!; // como uma requisição já autenticada
-        await app.Scoped<ClientService, ClientInfo>(s => s.Revoke(Actor.Panel(owner), created.Client.Id));
+        await app.Scoped<ClientService, ClientSummary>(s => s.Revoke(Actor.Panel(owner), created.Client.Id));
 
-        await app.Scoped<ClientService, bool>(s => s.Verify(cached, "claude-code", "claude-code"));
+        await app.Scoped<ClientBinding, bool>(s => s.Verify(cached, "claude-code", "claude-code"));
 
         Assert.Null(app.Services.GetRequiredService<ClientRegistry>().Find(created.Token));
         Assert.Equal("revoked", (await app.Db(db => db.Clients.AsNoTracking().FirstAsync(c => c.Id == created.Client.Id))).Status);

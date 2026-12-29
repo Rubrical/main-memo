@@ -3,147 +3,199 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MainMemo.Core.Knowledge;
 
-public class StructureService(MemoDb db, Access access, TimeProvider time)
+/// <summary>Criar, renomear, mover e excluir áreas, tópicos e subtópicos.</summary>
+public class StructureService(MemoDb db, WorkspaceAccess access, AuditTrail audit, TimeProvider time)
 {
-    public async Task<WorkspaceIndex> Index(Actor actor, long? workspaceId = null, long? areaId = null, long? topicId = null)
-    {
-        actor.Require(Actor.Read);
-        var workspace = workspaceId ?? (areaId is { } a ? (await access.Node<Area>(actor, a)).WorkspaceId
-            : topicId is { } t ? (await access.Node<Topic>(actor, t)).WorkspaceId : await access.Personal(actor));
-        await access.Role(actor, workspace);
-        var areas = await db.Areas.Where(x => x.WorkspaceId == workspace && (areaId == null || x.Id == areaId)).OrderBy(x => x.Name).ToListAsync();
-        var topics = await db.Topics.Where(x => x.WorkspaceId == workspace && (topicId == null || x.Id == topicId)).OrderBy(x => x.Name).ToListAsync();
-        var subtopics = await db.Subtopics.Where(x => x.WorkspaceId == workspace).OrderBy(x => x.Name).ToListAsync();
-        var counts = await db.Memories.Where(m => m.WorkspaceId == workspace && m.DeletedAt == null)
-            .GroupBy(m => m.SubtopicId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
-        var tree = areas.Select(area =>
-        {
-            var children = topics.Where(t => t.AreaId == area.Id).Select(topic =>
-            {
-                var subs = subtopics.Where(s => s.TopicId == topic.Id).Select(s => new IndexSubtopic(s.Id, s.Name, s.Description, counts.GetValueOrDefault(s.Id))).ToList();
-                return new IndexTopic(topic.Id, topic.Name, topic.Description, subs.Sum(s => s.Memories), subs);
-            }).ToList();
-            return new IndexArea(area.Id, area.Name, area.Description, children.Sum(t => t.Memories), children);
-        }).Where(area => topicId == null || area.Topics.Count > 0).ToList();
-        return new WorkspaceIndex(workspace, tree);
-    }
-
     /// <summary>Busca cada nível pelo nome e cria só o que faltar (RN-02).</summary>
     public async Task<EnsureResult> Ensure(Actor actor, string area, string topic, string subtopic, long? workspaceId = null)
     {
-        actor.Require(Actor.Write);
-        var (areaName, topicName, subtopicName) = (TextRules.Name(area, "nome da área"), TextRules.Name(topic, "nome do tópico"), TextRules.Name(subtopic, "nome do subtópico"));
-        var workspace = workspaceId ?? await access.Personal(actor);
-        await access.Role(actor, workspace);
+        actor.Require(Permissions.Write);
+
+        var areaName = TextRules.Name(area, "nome da área");
+        var topicName = TextRules.Name(topic, "nome do tópico");
+        var subtopicName = TextRules.Name(subtopic, "nome do subtópico");
+
+        var workspace = workspaceId ?? await access.PersonalWorkspaceId(actor);
+        await access.RoleIn(actor, workspace);
+
         return await db.InTransaction(async () =>
         {
             var created = new List<string>();
-            var a = await FindOrAdd(db.Areas.Where(x => x.WorkspaceId == workspace), new Area { Name = areaName }, "area", actor, workspace, created);
-            var t = await FindOrAdd(db.Topics.Where(x => x.AreaId == a.Id), new Topic { Name = topicName, AreaId = a.Id }, "topic", actor, workspace, created);
-            var s = await FindOrAdd(db.Subtopics.Where(x => x.TopicId == t.Id), new Subtopic { Name = subtopicName, TopicId = t.Id }, "subtopic", actor, workspace, created);
-            return new EnsureResult(a.Id, t.Id, s.Id, created);
+
+            var foundArea = await FindOrAdd(
+                actor, workspace, db.Areas.Where(x => x.WorkspaceId == workspace),
+                new Area { Name = areaName }, created);
+
+            var foundTopic = await FindOrAdd(
+                actor, workspace, db.Topics.Where(x => x.AreaId == foundArea.Id),
+                new Topic { Name = topicName, AreaId = foundArea.Id }, created);
+
+            var foundSubtopic = await FindOrAdd(
+                actor, workspace, db.Subtopics.Where(x => x.TopicId == foundTopic.Id),
+                new Subtopic { Name = subtopicName, TopicId = foundTopic.Id }, created);
+
+            return new EnsureResult(foundArea.Id, foundTopic.Id, foundSubtopic.Id, created);
         });
     }
 
     public Task<Area> CreateArea(Actor actor, long workspaceId, string name, string? description) =>
-        Create(actor, workspaceId, db.Areas.Where(x => x.WorkspaceId == workspaceId), new Area { Name = name, Description = description }, "area");
+        Create(
+            actor, workspaceId, db.Areas.Where(x => x.WorkspaceId == workspaceId),
+            new Area { Name = name, Description = description });
 
     public async Task<Topic> CreateTopic(Actor actor, long areaId, string name, string? description)
     {
-        var area = await access.Node<Area>(actor, areaId);
-        return await Create(actor, area.WorkspaceId, db.Topics.Where(x => x.AreaId == areaId), new Topic { Name = name, Description = description, AreaId = areaId }, "topic");
+        var area = await access.FindNode<Area>(actor, areaId);
+
+        return await Create(
+            actor, area.WorkspaceId, db.Topics.Where(x => x.AreaId == areaId),
+            new Topic { Name = name, Description = description, AreaId = areaId });
     }
 
     public async Task<Subtopic> CreateSubtopic(Actor actor, long topicId, string name, string? description)
     {
-        var topic = await access.Node<Topic>(actor, topicId);
-        return await Create(actor, topic.WorkspaceId, db.Subtopics.Where(x => x.TopicId == topicId), new Subtopic { Name = name, Description = description, TopicId = topicId }, "subtopic");
+        var topic = await access.FindNode<Topic>(actor, topicId);
+
+        return await Create(
+            actor, topic.WorkspaceId, db.Subtopics.Where(x => x.TopicId == topicId),
+            new Subtopic { Name = name, Description = description, TopicId = topicId });
     }
 
     /// <summary>RN-04 e RN-06: renomear e mover, só pelo painel e dentro do mesmo workspace.</summary>
-    public async Task<T> Update<T>(Actor actor, long id, string? name, string? description, long? parentId) where T : Node
+    public async Task<TNode> Update<TNode>(Actor actor, long id, string? name, string? description, long? parentId)
+        where TNode : Node
     {
         actor.RequirePanel();
+
         return await db.InTransaction(async () =>
         {
-            var node = await access.Node<T>(actor, id);
+            var node = await access.FindNode<TNode>(actor, id);
             await access.RequireAdmin(actor, node.WorkspaceId);
-            if (name is not null) node.Name = TextRules.Name(name);
-            if (description is not null) node.Description = TextRules.Optional(description, 300, "descrição");
-            var moved = false;
-            if (parentId is { } parent && node is Topic topic && topic.AreaId != parent)
+
+            if (name is not null)
             {
-                await SameWorkspace<Area>(actor, parent, node.WorkspaceId);
-                (topic.AreaId, moved) = (parent, true);
+                node.Name = TextRules.Name(name);
             }
-            if (parentId is { } newTopic && node is Subtopic sub && sub.TopicId != newTopic)
+
+            if (description is not null)
             {
-                await SameWorkspace<Topic>(actor, newTopic, node.WorkspaceId);
-                (sub.TopicId, moved) = (newTopic, true);
+                node.Description = TextRules.Optional(description, TextRules.MaxDescription, "descrição");
             }
-            var clash = node switch
-            {
-                Area => db.Areas.Where(x => x.WorkspaceId == node.WorkspaceId).Cast<Node>(),
-                Topic t => db.Topics.Where(x => x.AreaId == t.AreaId),
-                _ => db.Subtopics.Where(x => x.TopicId == ((Subtopic)(Node)node).TopicId),
-            };
-            var newName = node.Name;
-            if (await clash.AnyAsync(x => x.Id != node.Id && MemoDb.NameKey(x.Name) == MemoDb.NameKey(newName)))
-                throw new DomainException("duplicate", "Já existe um item com esse nome no mesmo lugar.");
-            Audit(actor, node.WorkspaceId, typeof(T).Name.ToLowerInvariant(), node.Id, moved ? "moved" : "updated");
+
+            var moved = parentId is { } parent && await MoveTo(actor, node, parent);
+            await RequireUniqueName(node);
+
+            audit.Node(actor, node, moved ? "moved" : "updated");
             return node;
         });
     }
 
-    /// <summary>RN-05: só exclui vazio, contando a lixeira. Exclusão definitiva.</summary>
-    public async Task<bool> Delete<T>(Actor actor, long id) where T : Node
+    /// <summary>RN-05: só exclui vazio, contando a lixeira. A exclusão é definitiva.</summary>
+    public async Task Delete<TNode>(Actor actor, long id) where TNode : Node
     {
         actor.RequirePanel();
-        return await db.InTransaction(async () =>
+
+        await db.InTransaction(async () =>
         {
-            var node = await access.Node<T>(actor, id);
+            var node = await access.FindNode<TNode>(actor, id);
             await access.RequireAdmin(actor, node.WorkspaceId);
-            var used = node switch
+
+            if (await HasChildren(node))
             {
-                Area => await db.Topics.AnyAsync(x => x.AreaId == id),
-                Topic => await db.Subtopics.AnyAsync(x => x.TopicId == id),
-                _ => await db.Memories.AnyAsync(x => x.SubtopicId == id),
-            };
-            if (used) throw DomainException.Validation("Só é possível excluir quando está vazio, inclusive sem memórias na lixeira.");
+                throw DomainException.Validation("Só é possível excluir quando está vazio, inclusive sem memórias na lixeira.");
+            }
+
             db.Remove(node);
-            Audit(actor, node.WorkspaceId, typeof(T).Name.ToLowerInvariant(), id, "deleted");
-            return true;
+            audit.Node(actor, node, "deleted");
+            return node;
         });
     }
 
-    private async Task SameWorkspace<T>(Actor actor, long id, long workspaceId) where T : Node
+    private async Task<bool> MoveTo(Actor actor, Node node, long parentId)
     {
-        if ((await access.Node<T>(actor, id)).WorkspaceId != workspaceId) throw DomainException.Validation("Só é possível mover dentro do mesmo workspace.");
+        switch (node)
+        {
+            case Topic topic when topic.AreaId != parentId:
+                await RequireSameWorkspace<Area>(actor, parentId, node.WorkspaceId);
+                topic.AreaId = parentId;
+                return true;
+
+            case Subtopic subtopic when subtopic.TopicId != parentId:
+                await RequireSameWorkspace<Topic>(actor, parentId, node.WorkspaceId);
+                subtopic.TopicId = parentId;
+                return true;
+
+            default:
+                return false;
+        }
     }
 
-    private async Task<T> Create<T>(Actor actor, long workspaceId, IQueryable<T> siblings, T node, string entity) where T : Node
-    {
-        actor.Require(Actor.Write);
-        await access.Role(actor, workspaceId);
-        node.Name = TextRules.Name(node.Name);
-        node.Description = TextRules.Optional(node.Description, 300, "descrição");
-        return await db.InTransaction(() => FindOrAdd(siblings, node, entity, actor, workspaceId, []));
-    }
-
-    private async Task<T> FindOrAdd<T>(IQueryable<T> siblings, T node, string entity, Actor actor, long workspaceId, List<string> created) where T : Node
+    private async Task RequireUniqueName(Node node)
     {
         var name = node.Name;
-        if (await siblings.FirstOrDefaultAsync(x => MemoDb.NameKey(x.Name) == MemoDb.NameKey(name)) is { } existing) return existing;
-        (node.Id, node.WorkspaceId, node.CreatedBy, node.CreatedAt) = (0, workspaceId, actor.UserId, time.GetUtcNow());
-        db.Add(node);
-        await db.SaveChangesAsync();
-        Audit(actor, workspaceId, entity, node.Id, "created");
-        created.Add(entity);
-        return node;
+
+        var taken = await Siblings(node)
+            .AnyAsync(other => other.Id != node.Id && MemoDb.NameKey(other.Name) == MemoDb.NameKey(name));
+
+        if (taken) throw DomainException.Duplicate("Já existe um item com esse nome no mesmo lugar.");
     }
 
-    private void Audit(Actor actor, long workspaceId, string entity, long id, string action) => db.Events.Add(new AuditEvent
+    private IQueryable<Node> Siblings(Node node) => node switch
     {
-        WorkspaceId = workspaceId, Entity = entity, EntityId = id, Action = action, ActorId = actor.UserId, ClientId = actor.ClientId, CreatedAt = time.GetUtcNow(),
-    });
+        Topic topic => db.Topics.Where(x => x.AreaId == topic.AreaId),
+        Subtopic subtopic => db.Subtopics.Where(x => x.TopicId == subtopic.TopicId),
+        _ => db.Areas.Where(x => x.WorkspaceId == node.WorkspaceId),
+    };
+
+    private Task<bool> HasChildren(Node node) => node switch
+    {
+        Area => db.Topics.AnyAsync(x => x.AreaId == node.Id),
+        Topic => db.Subtopics.AnyAsync(x => x.TopicId == node.Id),
+        _ => db.Memories.AnyAsync(x => x.SubtopicId == node.Id),
+    };
+
+    private async Task RequireSameWorkspace<TNode>(Actor actor, long id, long workspaceId) where TNode : Node
+    {
+        var node = await access.FindNode<TNode>(actor, id);
+        if (node.WorkspaceId == workspaceId) return;
+
+        throw DomainException.Validation("Só é possível mover dentro do mesmo workspace.");
+    }
+
+    private async Task<TNode> Create<TNode>(Actor actor, long workspaceId, IQueryable<TNode> siblings, TNode node)
+        where TNode : Node
+    {
+        actor.Require(Permissions.Write);
+        await access.RoleIn(actor, workspaceId);
+
+        node.Name = TextRules.Name(node.Name);
+        node.Description = TextRules.Optional(node.Description, TextRules.MaxDescription, "descrição");
+
+        return await db.InTransaction(() => FindOrAdd(actor, workspaceId, siblings, node, []));
+    }
+
+    /// <summary>Devolve o irmão de mesmo nome, se houver; senão grava o novo.</summary>
+    private async Task<TNode> FindOrAdd<TNode>(
+        Actor actor,
+        long workspaceId,
+        IQueryable<TNode> siblings,
+        TNode node,
+        List<string> created) where TNode : Node
+    {
+        var name = node.Name;
+        var existing = await siblings.FirstOrDefaultAsync(x => MemoDb.NameKey(x.Name) == MemoDb.NameKey(name));
+        if (existing is not null) return existing;
+
+        node.Id = 0; // a transação pode ter sido repetida
+        node.WorkspaceId = workspaceId;
+        node.CreatedBy = actor.UserId;
+        node.CreatedAt = time.GetUtcNow();
+
+        db.Add(node);
+        await db.SaveChangesAsync();
+
+        audit.Node(actor, node, "created");
+        created.Add(node.GetType().Name.ToLowerInvariant());
+        return node;
+    }
 }

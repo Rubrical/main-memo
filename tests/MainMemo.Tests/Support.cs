@@ -4,6 +4,7 @@ using System.Text.Json;
 using MainMemo.Api.Auth;
 using MainMemo.Core;
 using MainMemo.Core.Auth;
+using MainMemo.Core.Clients;
 using MainMemo.Core.Data;
 using MainMemo.Core.Email;
 using MainMemo.Core.Jobs;
@@ -81,7 +82,7 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
     public CommandCounter Commands { get; } = new();
     public LogCapture Logs { get; } = new();
     public string Environment_ { get; init; } = "Production";
-    public string ConnectionString => new NpgsqlConnectionStringBuilder(MemoDb.ConnectionString(PostgresServer)) { Database = database }.ConnectionString;
+    public string ConnectionString => new NpgsqlConnectionStringBuilder(ConnectionStrings.Parse(PostgresServer)) { Database = database }.ConnectionString;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -113,7 +114,7 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await base.DisposeAsync();
         NpgsqlConnection.ClearAllPools();
-        await using var admin = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MemoDb.ConnectionString(PostgresServer)) { Database = "postgres" }.ConnectionString);
+        await using var admin = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(ConnectionStrings.Parse(PostgresServer)) { Database = "postgres" }.ConnectionString);
         await admin.OpenAsync();
         await using var drop = new NpgsqlCommand($"drop database if exists {database} with (force)", admin);
         await drop.ExecuteNonQueryAsync();

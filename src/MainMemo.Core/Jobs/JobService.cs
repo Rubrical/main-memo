@@ -5,83 +5,153 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MainMemo.Core.Jobs;
 
-public record JobInfo(long Id, string Kind, string Title, string? Body, string Status, DateTimeOffset? DueAt, string? DueText, string? TimeZone, string Recurrence, int Version, string? Result, string? LastError, DateTimeOffset CreatedAt);
-
 /// <summary>Lembretes e pendências, sempre pessoais (RN-37).</summary>
 public class JobService(MemoDb db, ReminderQueue queue, TimeProvider time)
 {
-    private static readonly CultureInfo Portuguese = CultureInfo.GetCultureInfo("pt-BR");
+    private const int MaxTitle = 200;
+    private const int MaxListed = 200;
 
-    public async Task<JobInfo> CreateReminder(Actor actor, string title, string? body, string localDateTime, string? timeZone = null, string? recurrence = null)
+    private static readonly string[] DateFormats = ["yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-dd HH:mm"];
+
+    public async Task<JobSummary> CreateReminder(Actor actor, ReminderRequest request)
     {
-        actor.Require(Actor.Jobs);
-        var repeat = recurrence ?? "none";
-        if (!Jobs.Recurrence.All.Contains(repeat)) throw DomainException.Validation($"recurrence é um de: {string.Join(", ", Jobs.Recurrence.All)}.");
-        if (!DateTime.TryParseExact(localDateTime, ["yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-dd HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
-            throw DomainException.Validation("local_datetime precisa ser como 2027-01-10T08:00, sem fuso.");
-        var zoneId = string.IsNullOrWhiteSpace(timeZone) ? await db.Users.Where(u => u.Id == actor.UserId).Select(u => u.TimeZone).FirstAsync() : timeZone;
+        actor.Require(Permissions.Jobs);
+
+        var recurrence = ParseRecurrence(request.Recurrence);
+        var local = ParseLocalDateTime(request.LocalDateTime);
+        var zoneId = await ResolveZone(actor, request.TimeZone);
         var due = Jobs.Recurrence.ToUtc(local, Jobs.Recurrence.Zone(zoneId));
-        if (due <= time.GetUtcNow()) throw DomainException.Validation($"A data já passou: {Describe(due, zoneId)}."); // JB-08
-        var job = New(actor, "reminder", title, body, "scheduled");
-        (job.DueAt, job.TimeZone, job.Recurrence, job.AnchorLocal) = (due, zoneId, repeat, local);
+
+        if (due <= time.GetUtcNow()) // JB-08
+        {
+            throw DomainException.Validation($"A data já passou: {DateDescriber.Describe(due, zoneId)}.");
+        }
+
+        var job = NewJob(actor, JobKind.Reminder, JobStatus.Scheduled, request.Title, request.Body);
+        job.DueAt = due;
+        job.TimeZone = zoneId;
+        job.Recurrence = recurrence;
+        job.AnchorLocal = local;
+
         await Add(job);
         queue.Offer(job); // JB-02
-        return Info(job);
+
+        return JobSummary.From(job);
     }
 
-    public async Task<JobInfo> CreateTask(Actor actor, string title, string? body)
+    public async Task<JobSummary> CreateTask(Actor actor, string title, string? body)
     {
-        actor.Require(Actor.Jobs);
-        var job = New(actor, "task", title, body, "open");
+        actor.Require(Permissions.Jobs);
+
+        var job = NewJob(actor, JobKind.Task, JobStatus.Open, title, body);
         await Add(job);
-        return Info(job);
+
+        return JobSummary.From(job);
     }
 
-    public async Task<List<JobInfo>> List(Actor actor, string? kind = null, string? status = null)
+    public async Task<List<JobSummary>> List(Actor actor, string? kind = null, string? status = null)
     {
-        actor.Require(Actor.Jobs);
-        var jobs = await db.Jobs.AsNoTracking()
-            .Where(j => j.UserId == actor.UserId && (kind == null || j.Kind == kind) && (status == null || j.Status == status))
-            .OrderByDescending(j => j.Id).Take(200).ToListAsync();
-        return jobs.Select(Info).ToList();
+        actor.Require(Permissions.Jobs);
+
+        var jobs = await db.Jobs
+            .AsNoTracking()
+            .Where(job => job.UserId == actor.UserId)
+            .Where(job => kind == null || job.Kind == kind)
+            .Where(job => status == null || job.Status == status)
+            .OrderByDescending(job => job.Id)
+            .Take(MaxListed)
+            .ToListAsync();
+
+        return jobs.Select(JobSummary.From).ToList();
     }
 
-    public Task<JobInfo> Complete(Actor actor, long id, int expectedVersion, string? result = null)
+    public Task<JobSummary> Complete(Actor actor, long id, int expectedVersion, string? result = null)
     {
-        var text = TextRules.Optional(result, 2000, "resultado");
+        var text = TextRules.Optional(result, TextRules.MaxContent, "resultado");
+
         return Change(actor, id, expectedVersion, job =>
         {
-            if (job.Kind != "task" || job.Status != "open") throw DomainException.Validation("Só uma pendência aberta pode ser concluída.");
-            (job.Status, job.Result, job.CompletedAt) = ("done", text, time.GetUtcNow());
+            if (job.Kind != JobKind.Task || job.Status != JobStatus.Open)
+            {
+                throw DomainException.Validation("Só uma pendência aberta pode ser concluída.");
+            }
+
+            job.Status = JobStatus.Done;
+            job.Result = text;
+            job.CompletedAt = time.GetUtcNow();
         });
     }
 
-    public Task<JobInfo> Cancel(Actor actor, long id, int expectedVersion) => Change(actor, id, expectedVersion, job =>
-    {
-        if (job.Status is not ("open" or "scheduled" or "sending" or "failed")) throw DomainException.Validation($"Não dá para cancelar um job '{job.Status}'.");
-        job.Status = "cancelled";
-    });
-
-    private async Task<JobInfo> Change(Actor actor, long id, int expectedVersion, Action<Job> change)
-    {
-        actor.Require(Actor.Jobs);
-        var info = await db.InTransaction(async () =>
+    public Task<JobSummary> Cancel(Actor actor, long id, int expectedVersion) =>
+        Change(actor, id, expectedVersion, job =>
         {
-            var job = (await db.Jobs.FromSql($"select * from job where id = {id} for update").ToListAsync()).FirstOrDefault(j => j.UserId == actor.UserId)
-                ?? throw DomainException.NotFound();
-            if (job.Version != expectedVersion) throw DomainException.Conflict(Info(job));
+            var cancellable = job.Status
+                is JobStatus.Open or JobStatus.Scheduled or JobStatus.Sending or JobStatus.Failed;
+
+            if (!cancellable) throw DomainException.Validation($"Não dá para cancelar um job '{job.Status}'.");
+
+            job.Status = JobStatus.Cancelled;
+        });
+
+    private async Task<JobSummary> Change(Actor actor, long id, int expectedVersion, Action<Job> change)
+    {
+        actor.Require(Permissions.Jobs);
+
+        var summary = await db.InTransaction(async () =>
+        {
+            var job = await LockOwn(actor, id);
+            if (job.Version != expectedVersion) throw DomainException.VersionConflict(JobSummary.From(job));
+
             change(job);
             job.Version++;
-            return Info(job);
+            return JobSummary.From(job);
         });
+
         queue.Remove(id);
-        return info;
+        return summary;
     }
 
-    private Job New(Actor actor, string kind, string title, string? body, string status) => new()
+    private async Task<Job> LockOwn(Actor actor, long id)
     {
-        UserId = actor.UserId, Kind = kind, Status = status, Title = TextRules.Content(title, 200, "título"),
-        Body = TextRules.Optional(body, 2000, "texto"), CreatedVia = actor.ClientId, CreatedAt = time.GetUtcNow(),
+        var rows = await db.Jobs.FromSql($"select * from job where id = {id} for update").ToListAsync();
+
+        return rows.FirstOrDefault(job => job.UserId == actor.UserId) ?? throw DomainException.NotFound();
+    }
+
+    private static string ParseRecurrence(string? value)
+    {
+        var recurrence = value ?? Jobs.Recurrence.None;
+        if (Jobs.Recurrence.All.Contains(recurrence)) return recurrence;
+
+        throw DomainException.Validation($"recurrence é um de: {string.Join(", ", Jobs.Recurrence.All)}.");
+    }
+
+    private static DateTime ParseLocalDateTime(string value)
+    {
+        var parsed = DateTime.TryParseExact(
+            value, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local);
+
+        if (parsed) return local;
+
+        throw DomainException.Validation("local_datetime precisa ser como 2027-01-10T08:00, sem fuso.");
+    }
+
+    private async Task<string> ResolveZone(Actor actor, string? requested)
+    {
+        if (!string.IsNullOrWhiteSpace(requested)) return requested;
+
+        return await db.Users.Where(user => user.Id == actor.UserId).Select(user => user.TimeZone).FirstAsync();
+    }
+
+    private Job NewJob(Actor actor, string kind, string status, string title, string? body) => new()
+    {
+        UserId = actor.UserId,
+        Kind = kind,
+        Status = status,
+        Title = TextRules.Content(title, MaxTitle, "título"),
+        Body = TextRules.Optional(body, TextRules.MaxContent, "texto"),
+        CreatedVia = actor.ClientId,
+        CreatedAt = time.GetUtcNow(),
     };
 
     private async Task Add(Job job)
@@ -89,11 +159,4 @@ public class JobService(MemoDb db, ReminderQueue queue, TimeProvider time)
         db.Jobs.Add(job);
         await db.SaveChangesAsync();
     }
-
-    /// <summary>Data por extenso, para eu perceber se o agente entendeu errado (JB-08).</summary>
-    public static string Describe(DateTimeOffset due, string zoneId) =>
-        TimeZoneInfo.ConvertTime(due, Jobs.Recurrence.Zone(zoneId)).ToString("dddd, d 'de' MMMM 'de' yyyy 'às' HH:mm", Portuguese) + $" ({zoneId})";
-
-    private static JobInfo Info(Job j) => new(j.Id, j.Kind, j.Title, j.Body, j.Status, j.DueAt, j.DueAt is { } due ? Describe(due, j.TimeZone!) : null,
-        j.TimeZone, j.Recurrence, j.Version, j.Result, j.LastError, j.CreatedAt);
 }
