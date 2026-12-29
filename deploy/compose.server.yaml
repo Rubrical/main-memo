@@ -7,7 +7,12 @@ services:
     restart: unless-stopped
     env_file: .env
     mem_limit: 300m
+    volumes:
+      - logs:/app/logs        # os logs sobrevivem a atualizações
     networks: [proxy]
+
+volumes:
+  logs:
 
 networks:
   proxy:

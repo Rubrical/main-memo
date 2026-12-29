@@ -12,6 +12,7 @@ public static class ApiServices
     {
         var services = builder.Services;
 
+        builder.AddLogs(); // TK-18: o ASP.NET fica em Warning, sem registrar URLs
         services.AddMainMemo();
         services.AddHttpContextAccessor();
         services.AddSessionCookie();

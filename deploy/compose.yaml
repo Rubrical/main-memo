@@ -8,5 +8,10 @@ services:
     restart: unless-stopped
     env_file: .env
     mem_limit: 300m
+    volumes:
+      - logs:/app/logs
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"    # nunca publique fora do 127.0.0.1
+
+volumes:
+  logs:

@@ -201,6 +201,22 @@ public class AuthTests(App app) : IClassFixture<App>
 
         Assert.DoesNotContain(token, app.Logs.Text);
         Assert.DoesNotContain(token[3..], app.Logs.Text);
+
+        var files = ReadLogFiles();
+        Assert.NotEmpty(files);
+        Assert.DoesNotContain(token[3..], files);
+    }
+
+    /// <summary>Os arquivos ficam abertos pelo Serilog, por isso o FileShare.</summary>
+    private string ReadLogFiles()
+    {
+        var contents = Directory.GetFiles(app.LogDirectory).Select(path =>
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            return new StreamReader(file).ReadToEnd();
+        });
+
+        return string.Concat(contents);
     }
 
     [Fact(DisplayName = "TK-08: 60 requisições por minuto por token e 10 falhas por IP")]

@@ -41,6 +41,8 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Um painel de mentira, para testar como o Kestrel o entrega.</summary>
     private readonly string webRoot = Directory.CreateTempSubdirectory("mm_web_").FullName;
 
+    public string LogDirectory => Path.Combine(webRoot, "logs");
+
     public string ConnectionString => ConnectionTo(database);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -52,6 +54,7 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Production");
         builder.UseWebRoot(webRoot);
         builder.UseSetting("DATABASE_URL", ConnectionString);
+        builder.UseSetting("LOG_DIR", LogDirectory);
         builder.UseSetting("BOOTSTRAP_EMAIL", Email);
         builder.UseSetting("PUBLIC_URL", "http://localhost");
         builder.UseSetting("SCHEDULER_ENABLED", "false");

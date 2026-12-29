@@ -54,6 +54,15 @@ docker compose -f compose.server.yaml pull && docker compose -f compose.server.y
 Se o convite do administrador não chegar:
 `docker compose -f compose.server.yaml exec api dotnet MainMemo.Api.dll user link --email SEU@EMAIL`.
 
+## Logs
+
+A API escreve no console e em `logs/main-memo-AAAAMMDD.log` (no servidor, no volume `logs`). São apagados após
+30 dias. `LOG_DIR` muda a pasta; os níveis ficam em `appsettings.json`.
+
+```bash
+docker compose -f compose.server.yaml exec api sh -c 'tail -n 100 logs/*.log'
+```
+
 ## Conectar um agente
 
 Crie o cliente no painel em **Clientes** (vale na hora). O token aparece uma única vez.
