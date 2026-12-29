@@ -1,61 +1,97 @@
 # Main Memo
 
-Servidor MCP de memória compartilhada entre agentes. Especificação em `ESPECIFICACAO.md`, divergências em `docs/divergencias.md`.
+Servidor MCP de memória compartilhada entre agentes. Especificação em `ESPECIFICACAO.md`,
+divergências em `docs/divergencias.md`.
 
-## Desenvolvimento
+## Rodar backend e frontend juntos
 
 Precisa de .NET 10, Node 22.22+ e Podman.
 
 ```bash
-scripts/db.sh start                          # Postgres 18 em 127.0.0.1:54329
-dotnet run --project src/MainMemo.Api        # API e agendador em http://localhost:5080
-cd src/main-memo-web && npm ci && npm run dev   # painel em http://localhost:5173
-dotnet test MainMemo.slnx                    # testes (usam um banco temporário)
-scripts/metrics.sh                           # CPU, RAM e disco
+scripts/dev.sh
 ```
 
-Em desenvolvimento o usuário é `eu@localhost` e o painel não pede login. O e-mail usa os user-secrets `EMAIL_*`; para os lembretes chegarem, rode com `BOOTSTRAP_EMAIL=seu@email`.
+O script sobe o Postgres local, a API em `http://localhost:5080` e o painel em `http://localhost:5173`.
+O painel encaminha `/api` para a API. Ctrl+C encerra a API e o painel.
 
-## Criar um cliente e conectar
+**Primeiro acesso:** o administrador é `eu@localhost.dev`. Em desenvolvimento nenhum e-mail é enviado; o link
+para criar a senha aparece no log da API (procure por `aceitar-convite`). Se perdeu o link:
 
 ```bash
-dotnet run --project src/MainMemo.Api -- client create --name "Claude Code - notebook"
-# reinicie a API, ou crie pelo painel em /clientes, que vale na hora
-claude mcp add --transport http main-memo http://localhost:5080/mcp --header "Authorization: Bearer mm_..."
+dotnet run --project src/MainMemo.Api -- user link --email eu@localhost.dev
+```
+
+Se preferir dois terminais:
+
+```bash
+scripts/db.sh start && dotnet run --project src/MainMemo.Api    # terminal 1
+cd src/main-memo-web && npm ci && npm run dev                   # terminal 2
+```
+
+Testes (usam um banco temporário no Postgres local): `dotnet test MainMemo.slnx`.
+Métricas de CPU, RAM e disco: `scripts/metrics.sh`.
+
+## Usuários e permissões
+
+- Só se entra por convite. O administrador convida em **Usuários**; o convite vale 7 dias.
+- **Administrador do sistema:** convida, desativa e promove usuários. Não enxerga memórias de ninguém.
+- **Equipes:** workspaces compartilhados, com papéis *admin* e *membro*. Membro lê e escreve; lixeira, estrutura
+  e convites são do admin.
+- **Agentes:** cada um usa um token com permissões próprias (`memory:read`, `memory:write`, `memory:delete`, `jobs`).
+
+## Implantar no servidor com nginx
+
+O nginx do servidor faz o HTTPS e entrega o painel. A API roda em um contêiner preso em `127.0.0.1`.
+Precisa de Docker (ou Podman), do plugin Compose e do certbot.
+
+1. Aponte o DNS do domínio para o servidor e clone o repositório nele.
+2. `cp deploy/.env.example deploy/.env && chmod 600 deploy/.env` e preencha `DATABASE_URL`, `PUBLIC_URL`,
+   `BOOTSTRAP_EMAIL`, `EMAIL_*` e `BACKUP_PASSPHRASE`.
+3. Painel: `deploy/publish-web.sh` (gera em contêiner e copia para `/var/www/main-memo`).
+4. API: `cd deploy && docker compose up -d --build`. As tabelas são criadas na subida.
+5. Certificado: `sudo certbot certonly --nginx -d SEU.DOMINIO`.
+6. nginx: copie `deploy/nginx.conf` para `/etc/nginx/conf.d/main-memo.conf`, troque `memo.exemplo.com` pelo
+   seu domínio e rode `sudo nginx -t && sudo systemctl reload nginx`.
+   Em Fedora, RHEL e derivados: `sudo setsebool -P httpd_can_network_connect 1`.
+7. Abra o e-mail de convite e crie sua senha. Se não chegar:
+   `docker compose exec api dotnet MainMemo.Api.dll user link --email SEU@EMAIL`.
+
+Para atualizar: `git pull`, repita os passos 3 e 4.
+
+## Conectar um agente
+
+Crie o cliente no painel em **Clientes** (vale na hora). O token aparece uma única vez.
+
+```bash
+claude mcp add --transport http main-memo https://SEU.DOMINIO/mcp --header "Authorization: Bearer mm_..."
 ```
 
 opencode (`opencode.json`):
 
 ```json
-{ "mcp": { "main-memo": { "type": "remote", "url": "http://localhost:5080/mcp", "headers": { "Authorization": "Bearer {env:MAIN_MEMO_TOKEN}" } } } }
+{
+  "mcp": {
+    "main-memo": {
+      "type": "remote",
+      "url": "https://SEU.DOMINIO/mcp",
+      "headers": { "Authorization": "Bearer {env:MAIN_MEMO_TOKEN}" }
+    }
+  }
+}
 ```
 
-Clientes web (Gemini, Claude web) usam um token com `--transport url` na forma `https://MCP_HOST/mcp/mm_...`, e precisam que o servidor esteja acessível pela internet com HTTPS.
-
+Clientes web (Gemini, Claude web) usam um token "na URL": `https://SEU.DOMINIO/mcp/mm_...`.
 As instruções para os agentes estão em `skills/main-memo/SKILL.md`, `AGENTS.md` e `CLAUDE.md`.
-
-## Rodar com containers
-
-```bash
-cp deploy/.env.example deploy/.env           # preencha
-(cd src/main-memo-web && npm ci && npm run build) && mkdir -p deploy/web && cp -r src/main-memo-web/dist/. deploy/web/
-cd deploy && podman compose -f compose.yaml -f compose.local.yaml up -d --build   # com Postgres local
-# em produção (Neon): docker compose up -d --build
-```
-
-Painel em `http://painel.localhost:8080`, MCP em `http://mcp.localhost:8080/mcp`. O primeiro cliente: `podman compose exec api dotnet MainMemo.Api.dll client create --name X`, seguido de `podman compose restart api`.
-
-Com `compose.local.yaml` o banco é local e o `DATABASE_URL` do `.env` é ignorado. Em produção, preencha com a URL do Neon. Nos comandos `exec` e `restart` abaixo, repita os mesmos `-f`.
 
 ## Backup
 
-`deploy/backup.sh` gera um dump cifrado por dia e guarda 7 dias. Defina `BACKUP_PASSPHRASE`.
+`deploy/backup.sh` gera um dump cifrado e guarda 7 dias. No cron:
+`2 3 * * * /caminho/main-memo/deploy/backup.sh`. O banco guarda também as chaves que assinam as sessões:
+trate o backup e o acesso ao banco como segredos.
 
 ## O que ainda depende de você
 
-- [ ] Neon: criar o banco, pôr a URL no `.env` e conferir no console se suspende (OP-05).
-- [ ] Exposição pública: domínio, TLS e Cloudflare Access (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`). Sem isso o painel só abre em `Development`.
-- [ ] Deploy na VM e publicação da imagem.
+- [ ] Fazer o deploy no servidor.
 - [ ] Rodar o CI no GitHub.
 - [ ] UC-01 e UC-02 com Gemini, Claude Code e opencode de verdade.
-- [ ] Depois de conferir o e-mail, considere trocar a senha de app: ela passou por um chat.
+- [ ] Trocar a senha de app do Gmail: ela passou por um chat.

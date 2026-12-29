@@ -3,15 +3,20 @@
 A especificação em `ESPECIFICACAO.md` manda. Divergências ficam em `docs/divergencias.md`.
 
 ## Regras do código
-- Legível e fácil de manter por humanos.
-- Economize linhas: `if (x) return y;` numa linha só, sem chaves em corpo curto, file-scoped namespace, construtor primário.
-- Erros são exceptions (`DomainException`). Não usar o padrão `Result`.
-- Uma única solution (`MainMemo.slnx`). Regras ficam em `MainMemo.Core`; MCP e endpoints são camadas finas sobre os mesmos serviços.
+- Legibilidade vem primeiro: código declarativo e expressivo, com nomes que dizem a intenção.
+- Um tipo (classe, interface, record) ou componente React por arquivo, em pastas por assunto.
+- Linhas de até 120 colunas. Quebre a linha e separe os passos com linha em branco em vez de amontoar.
+- Método longo vira métodos menores com nome. Nada de dois comandos na mesma linha.
+- Guarda curta pode ficar numa linha só: `if (x) return y;`. Se não couber folgado, use chaves.
+- File-scoped namespace e construtor primário.
+- Erros são exceptions (`DomainException`). Não usar o padrão `Result`; o `IdentityResult` vira exception (`OrThrow`).
+- Uma única solution (`MainMemo.slnx`). Regras ficam em `MainMemo.Core`; MCP e endpoints são camadas finas.
 - EF Core com Postgres; SQL direto só na busca, no grafo, em ciclos e travas.
 - Testes de integração têm prioridade. Cite o código da regra (`RN-`, `TK-`, `JB-`, `PN-`) no teste e no commit.
+- No painel, o Prettier manda na formatação (`npm run format`).
 
 ## Comandos
-- `scripts/db.sh start` sobe o Postgres local.
+- `scripts/dev.sh` sobe o Postgres local, a API e o painel juntos.
 - `dotnet test` roda os testes; `npm run build` (em `src/main-memo-web`) valida o painel.
 
 ---
