@@ -1,6 +1,6 @@
 # CI-01 e CI-02: testa e constrói fora da VM
 name: ci
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]   # o último dá o botão "Run workflow"
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,7 +26,7 @@ jobs:
   # Só depois dos testes, e só na main: publica a imagem no ghcr com o token do próprio Actions.
   publish:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
